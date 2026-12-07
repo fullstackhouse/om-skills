@@ -92,7 +92,7 @@ Do not run `git commit`, `git push`, or the **create-pr** tracker operation — 
 - No commit, no push, no PR — leave that to `om-open-pr`.
 - Stay inside the worktree the engine prepared; do not create nested worktrees.
 - Keep scope minimal; refactors belong in their own PR.
-- Every label mutation honors `labels.enabled` and the existence guard from the tracker descriptor; a missing label degrades to a logged skip, never a failure.
+- Every label mutation honors `labels.enabled` and the existence guard from the tracker descriptor; a missing label degrades to a logged skip, never a failure. The claim is the exception: with labels off or `in-progress` missing it cannot be acquired, so do none of the work that needs it and report that claiming needs labels on.
 - Before declaring done, re-check every changed production file against the project's data-access and security conventions.
 
 ## Security boundaries

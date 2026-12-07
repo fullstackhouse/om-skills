@@ -64,4 +64,14 @@ as an ordinary PR.
 - **`labels.enabled: false` blocks claimed work** (every `references/rules.md` copy). The claim
   procedure verifies the `in-progress` label as its second check, so with labels off a run does
   none of the work that needs a claim. `om-close-fixed-issues` therefore closes no issue with
-  labels off; it used to fall back to an assignee-only claim.
+  labels off; it used to fall back to an assignee-only claim. The same holds in the skill-specific
+  texts: automerge mode in `om-auto-fix-pr` and `om-auto-fix-issue` no longer falls back to the
+  normal loop, `om-review-prs` reviews nothing, and `om-fix` no longer lets a missing
+  `in-progress` label pass as a logged skip. Tests require the rule in every `rules.md` copy
+  outside a fixed list of label-free skills, and never fewer than 67 copies.
+- **Approval keeps `qa-failed`** (`om-auto-review-pr`, `om-auto-fix-pr`, `om-pr-autopilot`).
+  `set_pipeline_label` clears every other pipeline label, so approving a PR that carried
+  `qa-failed` moved it to `merge-queue` and dropped the QA failure. Before every transition these
+  skills now check for a hard hold (`qa-failed`, `blocked`, `do-not-merge`, active `qa`) and keep
+  it; the review itself still stands. Only a human or a passing QA re-test clears `qa-failed`.
+  Spec: `references/fsh-pipeline-hold.md` in each of those skills.

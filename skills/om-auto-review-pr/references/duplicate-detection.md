@@ -21,7 +21,7 @@ Steps:
 If the PR's core changes are already present in the base branch:
 - Submit a changes-requested review explaining that the changes duplicate already-merged work.
 - List the specific commits or PRs in the base branch that already contain the equivalent changes.
-- Set the pipeline label to `changes-requested` (which also removes `merge-queue`) and stop.
+- Set the pipeline label to `changes-requested` (which also removes `merge-queue`) and stop. A hard hold such as `qa-failed` stays instead (`references/fsh-pipeline-hold.md`).
 
 If partial overlap exists (some changes are new, some are redundant):
 - Note the redundant parts as a finding in the review.

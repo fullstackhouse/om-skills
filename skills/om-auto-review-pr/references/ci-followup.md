@@ -92,7 +92,8 @@ Then remove `ci-monitoring`.
 
 - Green, verdict unchanged → say so; the PR keeps the pipeline label it already has.
 - A required check went red on an **approved** PR → the verdict no longer holds:
-  move the pipeline label to `changes-requested` via `set_pipeline_label`, explain
+  move the pipeline label to `changes-requested` via `set_pipeline_label` (a hard
+  hold such as `qa-failed` stays instead: `references/fsh-pipeline-hold.md`), explain
   which check failed and why in the CI-result comment, update the single
   `🏷️ label rationale` comment in place, and hand the PR back to its author.
 - A red check that was already red at verdict time changes nothing — it was priced
