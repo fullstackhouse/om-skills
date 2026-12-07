@@ -6,8 +6,8 @@ Step 3 counts a PR as reviewed when `reviewDecision` holds a verdict or this che
 - **A pipeline label set after a review.** In `SDLC.md`'s label state machine a review moves a PR
   to `changes-requested` or `merge-queue`, and a QA reviewer moves a queued `needs-qa` PR from
   `merge-queue` to `qa` while testing. Like `reviewDecision`, these labels are not tied to a head.
-  `om-qa-batch` also sets `merge-queue` on a batch PR from a tester's verdict; its parts were
-  reviewed when they merged into the batch.
+  On an `om-qa-batch` batch PR, `merge-queue` records a tester's stable verdict on that head
+  rather than a code review, so it skips the review there too.
 
   **`qa-failed` is not one of them.** It stays on while the author pushes fixes for the re-test
   (`SDLC.md`), so the head it carries is usually one no reviewer has read.
