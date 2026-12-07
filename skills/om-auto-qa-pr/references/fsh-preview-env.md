@@ -34,6 +34,8 @@ procedure:
 - **wait-preview** `{prNumber}` `{headSha}`: succeed once the preview serves exactly `{headSha}`.
   Fail with a reason when it is not deployed, still deploying, or serves another commit. It waits
   at most the time the descriptor states.
+  Poll every 30 s or slower. A rate-limit response (HTTP 403/429 with no remaining calls) means
+  wait for the reset rather than fail; the code-host token is shared with other skills.
 - **login** `{role}`: sign the browser in as `{role}`. It uses only preview-only demo accounts.
 - **roles**: the roles QA may use, each with what it can reach. Pick the one whose access covers
   the changed surface, as with local `credentials`.
