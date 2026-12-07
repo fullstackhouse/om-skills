@@ -1,5 +1,7 @@
 # Agent instructions
 
+> **Full Stack House fork.** Read [`FSH.md`](./FSH.md) first: what belongs in this fork, how to keep upstream merges cheap, how repos pin it.
+
 This repository is the source of the **Open Mercato Skills** collection: seventy-seven agent skills (`skills/<name>/SKILL.md`) that run a full PR pipeline or stop at a staged human-review handoff — plan, implement, review, QA gate, merge — installable into any repo via [skills.sh](https://skills.sh). The deliverables here are markdown skill documents plus a small amount of shell/Node tooling; there is no application code.
 
 ## Task routing
