@@ -69,8 +69,7 @@ In PR mode this skill consumes a `{prNumber}` (the `PR:` reference line a PR-pro
    PR's review state via **get-pr** (`reviewDecision`, `labels`), then run the
    check in `references/fsh-review-gate.md`:
    - **Not reviewed** — no approve/changes-requested `reviewDecision` (null /
-     `REVIEW_REQUIRED`), no `review` / `changes-requested` label, and that check
-     leaves `FSH_REVIEWED=false` —
+     `REVIEW_REQUIRED`) and that check leaves `FSH_REVIEWED=false` —
      invoke **`om-auto-review-pr {prNumber}`** verbatim first (it re-enters the
      current user's claim and reviews; do not pass `--autofix` — QA needs a
      review verdict, not fixes pushed to someone else's branch), then run

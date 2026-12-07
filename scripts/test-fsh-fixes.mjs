@@ -47,6 +47,11 @@ const pr = (reviews, extra = {}) => ({
 });
 const cases = [
   ["merge-queue label", pr([], { labels: [{ name: "merge-queue" }] }), "", true],
+  ["changes-requested label", pr([], { labels: [{ name: "changes-requested" }] }), "", true],
+  ["qa label", pr([], { labels: [{ name: "qa" }] }), "", true],
+  ["qa-failed label", pr([], { labels: [{ name: "qa-failed" }] }), "", true],
+  ["review label means ready for review, not reviewed", pr([], { labels: [{ name: "review" }] }), "write", false],
+  ["review plus other labels, no review record", pr([], { labels: [{ name: "review" }, { name: "needs-qa" }, { name: "qa-approved" }] }), "write", false],
   ["author's approve, write access", pr([verdict("# 🔍 Review\n\n## Verdict\n✅ approve — fine")]), "write", true],
   ["author's request changes, admin", pr([verdict("## Verdict\n\n❌ request changes — x")]), "admin", true],
   ["permission given as the operation's JSON", pr([verdict("## Verdict\n✅ approve")]), '{"login":"maintainer","permission":"write"}', true],
@@ -76,5 +81,10 @@ for (const bad of ["", "not json"]) {
   });
   assert.equal(result.stdout, "false", `review gate: unreadable get-pr output (${JSON.stringify(bad)}) must not count as reviewed`);
 }
+
+// Step 3 itself must not count the `review` label: SDLC.md uses it for "ready for review".
+const step3 = read("skills/om-auto-qa-pr/SKILL.md").match(/^3\. \*\*Review-first gate[\s\S]*?(?=^4\. )/m)?.[0];
+assert.ok(step3, "om-auto-qa-pr SKILL.md: step 3 not found");
+assert.doesNotMatch(step3, /`review`/, "om-auto-qa-pr step 3: the `review` label is not evidence of a review");
 
 console.log("FSH fixes OK.");

@@ -56,6 +56,8 @@ as an ordinary PR.
 - **Review-first gate counts every recorded review** (`om-auto-qa-pr` step 3). A PR in
   `merge-queue`, or a write-access author's own PR whose current head carries their verdict as a
   COMMENTED review (GitHub refuses approve and request-changes from the author), is already
-  reviewed, so QA no longer reviews it again.
+  reviewed, so QA no longer reviews it again. So are `changes-requested`, `qa` and `qa-failed`,
+  which a PR reaches only through a review. The `review` label means "ready for review", so on its
+  own it no longer lets QA skip the review.
   Spec: `skills/om-auto-qa-pr/references/fsh-review-gate.md`. FSH-only regression tests run from
   `scripts/test-fsh-fixes.mjs` (wired into `scripts/lint.sh`).
