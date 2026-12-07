@@ -33,8 +33,9 @@ its own vocabulary:
 
 - **pipeline** (exactly one): the review state while under review, the
   changes-requested state on a failed review, the merge-queue state when
-  approved and green, the blocked state on a genuine blocker. A hard hold (failed
-  QA, do-not-merge, blocked, QA in progress) stays instead of any of these:
+  approved and green; a genuine blocker keeps the changes-requested state and is
+  reported (the blocked state is a human's). A hard hold (failed QA,
+  do-not-merge, blocked, QA in progress) stays instead of any of these:
   `references/fsh-pipeline-hold.md`. **Never set the
   manual-QA-in-progress state** — that one is driven by QA reviewers only.
 - **category** (additive): whatever the repository defines (bug, feature,

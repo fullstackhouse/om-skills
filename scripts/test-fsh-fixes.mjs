@@ -175,8 +175,14 @@ for (const path of [
 ]) {
   assert.match(read(path), /references\/fsh-pipeline-hold\.md/, `${path}: must run the hard-hold check before set_pipeline_label`);
 }
-assert.match(holdDoc, /a `blocked` that\s+automation applied when it gave up[\s\S]*?A\s+later run treats it as `none` once the blocker is gone/,
-  "fsh-pipeline-hold.md: a blocked label the automation set itself must stay liftable by a later run");
+// Automation stops on changes-requested, never on the human-only blocked hold, or a later run
+// could never lift its own stop.
+for (const [path, stale] of [
+  ["skills/om-auto-fix-pr/SKILL.md", /labeled `blocked`/],
+  ["skills/om-auto-fix-pr/references/stabilize-ci.md", /`changes-requested` or `blocked`/],
+  ["skills/om-auto-fix-pr/references/pr-finalize.md", /\(`changes-requested`, `blocked`\)/],
+  ["skills/om-pr-autopilot/references/report-templates.md", /the blocked state on a genuine blocker/],
+]) assert.doesNotMatch(read(path), stale, `${path}: automation must not set the human-only blocked label`);
 assert.doesNotMatch(holdDoc, /or a QA re-test\s+passes/, "fsh-pipeline-hold.md: only a human clears qa-failed");
 assert.match(read("skills/om-auto-review-pr/references/verdict-and-labels.md"),
   /An approval never moves a `qa-failed` PR to `merge-queue`/, "om-auto-review-pr: approval must keep qa-failed");

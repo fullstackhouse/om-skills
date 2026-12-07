@@ -6,10 +6,9 @@ automated run may move a PR out of, because `SDLC.md` lets only people clear the
 - `qa-failed` — QA failed. It stays a hard block until a human removes it, normally a QA
   reviewer after a passing re-test. A code review, an approval, a pushed fix or an automated QA
   PASS never clears it.
-- `blocked`, `do-not-merge` — set and cleared by humans. One exception: a `blocked` that
-  automation applied when it gave up (its label event's actor is `CURRENT_USER`, or this skill's
-  own label-rationale comment records setting it) is the run's own stop state, not a human hold. A
-  later run treats it as `none` once the blocker is gone. Without that evidence it is a human's.
+- `blocked`, `do-not-merge` — set and cleared by humans. Automation never sets them: a run that
+  stops on a blocker leaves the PR in `changes-requested` (or keeps `review`) and reports it, so a
+  later run can still move it.
 - `qa` — a tester is on the PR right now.
 
 So before **every** `set_pipeline_label` call (approve → `merge-queue`, request changes →
