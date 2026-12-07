@@ -45,3 +45,10 @@ A consumer pins this repo by commit, so a sync never changes a repo until its pi
 
 Bump a pin with the repo's installer (`yarn install-skills --update` where supported) and ship it
 as an ordinary PR.
+
+## FSH additions
+
+- **QA against a deployed PR preview** (`om-auto-qa-pr`). A repo whose PRs get preview deployments
+  sets `"preview": { "descriptor": ".ai/previews/<name>.md" }` in `.ai/agentic.config.json` and
+  commits that descriptor. It implements **preview-url**, **wait-preview**, **login** and **roles**.
+  QA then skips the local boot and drives the preview. Spec: `skills/om-auto-qa-pr/references/fsh-preview-env.md`.

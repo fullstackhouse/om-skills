@@ -37,3 +37,5 @@ mkdir -p "$ARTIFACTS_DIR"
 ```
 
 `--artifacts <dir>` overrides `ARTIFACTS_DIR`. `--base <branch>` overrides the config's `baseBranch` (a `baseBranch` of `auto` resolves to the repo's default branch) for diff and test-presence detection.
+
+**Preview mode (FSH fork).** In PR mode, when the config sets `preview.descriptor` and that file exists, QA drives the PR's deployed preview: read `references/fsh-preview-env.md` now. It replaces step 7 (boot) and slims step 6 (checkout). `--local-env` opts out and boots locally as usual.
