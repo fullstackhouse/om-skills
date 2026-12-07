@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,5 +86,17 @@ for (const bad of ["", "not json"]) {
 const step3 = read("skills/om-auto-qa-pr/SKILL.md").match(/^3\. \*\*Review-first gate[\s\S]*?(?=^4\. )/m)?.[0];
 assert.ok(step3, "om-auto-qa-pr SKILL.md: step 3 not found");
 assert.doesNotMatch(step3, /`review`/, "om-auto-qa-pr step 3: the `review` label is not evidence of a review");
+
+// --- labels.enabled: false never lets a claiming skill skip the in-progress claim check ---
+for (const name of readdirSync(join(root, "skills"))) {
+  const path = `skills/${name}/references/rules.md`;
+  if (!existsSync(join(root, path))) continue;
+  const rules = read(path);
+  if (!rules.includes("labels.enabled: false")) continue;
+  assert.match(rules, /`labels\.enabled: false` → skip all label work and note (that|it) in the [^,]*, except claiming: it needs labels on and the `in-progress` label present, so with `false` \(or that label missing\) a skill that claims cannot acquire a claim and stops before work\./,
+    `${path}: labels.enabled text must match the claim procedure`);
+}
+assert.doesNotMatch(read("skills/om-close-fixed-issues/references/agentic-setup.md"), /degrade to assignee-only/,
+  "om-close-fixed-issues: labels off must not downgrade the claim");
 
 console.log("FSH fixes OK.");

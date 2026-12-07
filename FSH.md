@@ -61,3 +61,6 @@ as an ordinary PR.
   own it no longer lets QA skip the review.
   Spec: `skills/om-auto-qa-pr/references/fsh-review-gate.md`. FSH-only regression tests run from
   `scripts/test-fsh-fixes.mjs` (wired into `scripts/lint.sh`).
+- **`labels.enabled: false` stops claiming skills** (every `references/rules.md` copy). The claim
+  procedure verifies the `in-progress` label as its second check, so with labels off a skill that
+  claims stops before work instead of skipping label work and carrying on.

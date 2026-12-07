@@ -37,6 +37,6 @@ Run variables to fill after the preflight:
 
 Label mutations on issues go through the label guards from the tracker descriptor (`label_exists`, `apply_issue_label`, `remove_issue_label`) — existence check + `labels.enabled`, exactly as the descriptor defines them. This skill operates on `$REPO`, so use the cross-repo variant the descriptor describes: the guards target `$REPO` (both the mutation and the label-existence check) rather than the current checkout.
 
-When `labels.enabled` is `false`, the claim consists of assignee + claim comment only, the `in-progress` lock checks degrade to assignee-only, and the report notes that label operations were skipped.
+When `labels.enabled` is `false`, step 4a cannot claim: `references/claim-pr.md` needs the `in-progress` label as the second claim check. Close no issue; list each one left open and report that closing needs labels on. The 4b/4c informational comments still post.
 
 Run **auth-check**; fail fast when unauthenticated. Print the resolved window, the repo, and the base branch before any mutation.
