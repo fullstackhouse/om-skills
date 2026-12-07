@@ -52,3 +52,7 @@ as an ordinary PR.
   sets `"preview": { "descriptor": ".ai/previews/<name>.md" }` in `.ai/agentic.config.json` and
   commits that descriptor. It implements **preview-url**, **wait-preview**, **login** and **roles**.
   QA then skips the local boot and drives the preview. Spec: `skills/om-auto-qa-pr/references/fsh-preview-env.md`.
+- **Review-first gate counts every recorded review** (`om-auto-qa-pr` step 3). A PR in
+  `merge-queue`, or one whose author posted the review verdict as a COMMENTED review (the host
+  forbids approving your own PR), is already reviewed, so QA no longer reviews it again.
+  Spec: `skills/om-auto-qa-pr/references/fsh-review-gate.md`.

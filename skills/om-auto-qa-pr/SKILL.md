@@ -66,16 +66,16 @@ In PR mode this skill consumes a `{prNumber}` (the `PR:` reference line a PR-pro
    `trap`/finally.
 
 3. **Review-first gate (PR mode only).** QA runs **after** code review. Check the
-   PR's review state via **get-pr** (fields `reviewDecision` plus `labels`):
+   PR's review state via **get-pr** (`reviewDecision`, `labels`; more signals in
+   `references/fsh-review-gate.md`):
    - **Not reviewed** — no approve/changes-requested `reviewDecision` (null /
-     `REVIEW_REQUIRED`) **and** no `review` / `changes-requested` pipeline label —
+     `REVIEW_REQUIRED`), no `review` / `changes-requested` label, no such signal —
      invoke **`om-auto-review-pr {prNumber}`** verbatim first (it re-enters the
      current user's claim and reviews; do not pass `--autofix` — QA needs a
      review verdict, not fixes pushed to someone else's branch), then run
      the QA pass below. If it comes back `changes-requested` and unfixable, do not
      sign off QA — capture what UI evidence is meaningful or stop with that blocker.
-   - **Already reviewed** — a verdict (`APPROVED` / `CHANGES_REQUESTED`) or a
-     `review` / `changes-requested` pipeline state exists — proceed straight to QA.
+   - **Already reviewed** — any of those signals — proceed straight to QA.
 
 4. **Scope the UI surface from the diff.** Establish what changed and where a
    human would see it.
