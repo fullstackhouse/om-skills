@@ -56,6 +56,12 @@ as an ordinary PR.
 - **Review-first gate counts every recorded review** (`om-auto-qa-pr` step 3). A PR in
   `merge-queue`, or a write-access author's own PR whose current head carries their verdict as a
   COMMENTED review (GitHub refuses approve and request-changes from the author), is already
-  reviewed, so QA no longer reviews it again.
+  reviewed, so QA no longer reviews it again. So is a PR in `qa` (a QA reviewer moved it there from
+  `merge-queue`). The `review` label means "ready for review", so it no longer lets QA skip the
+  review, and neither does `qa-failed`, which stays on while unreviewed fixes are pushed.
   Spec: `skills/om-auto-qa-pr/references/fsh-review-gate.md`. FSH-only regression tests run from
   `scripts/test-fsh-fixes.mjs` (wired into `scripts/lint.sh`).
+- **`labels.enabled: false` blocks claimed work** (every `references/rules.md` copy). The claim
+  procedure verifies the `in-progress` label as its second check, so with labels off a run does
+  none of the work that needs a claim. `om-close-fixed-issues` therefore closes no issue with
+  labels off; it used to fall back to an assignee-only claim.

@@ -1,12 +1,20 @@
 # Review-first gate: extra "already reviewed" signals (FSH fork)
 
-Step 3 counts a PR as reviewed when `reviewDecision` holds a verdict or a `review` /
-`changes-requested` pipeline label is set. Two more states mean a review already happened. Without
-them the gate reviews the PR a second time:
+Step 3 counts a PR as reviewed when `reviewDecision` holds a verdict or this check sets
+`FSH_REVIEWED=true`. It reads two kinds of record:
 
-- **`merge-queue` pipeline label.** An approving review moves a PR there (`SDLC.md`), and a queued
-  `needs-qa` PR waits there for QA. Only an account with triage rights can set it, so the label is
-  the review's record.
+- **A pipeline label set after a review.** In `SDLC.md`'s label state machine a review moves a PR
+  to `changes-requested` or `merge-queue`, and a QA reviewer moves a queued `needs-qa` PR from
+  `merge-queue` to `qa` while testing. Like `reviewDecision`, these labels are not tied to a head.
+  On an `om-qa-batch` batch PR, `merge-queue` records a tester's stable verdict on that head
+  rather than a code review, so it skips the review there too.
+
+  **`qa-failed` is not one of them.** It stays on while the author pushes fixes for the re-test
+  (`SDLC.md`), so the head it carries is usually one no reviewer has read.
+
+  **Nor is `review`.** It means "ready for review": every ready PR starts with it, and
+  a fixed PR goes back to it for the next review round. It does not show that any review happened,
+  so on its own it leaves the PR unreviewed and QA runs `om-auto-review-pr` first.
 - **A maintainer's verdict on their own PR, posted as a COMMENTED review.** GitHub refuses an
   approve or request-changes review from the PR's author. FSH's delivery tooling, reviewing as the
   author's account, therefore posts the verdict as a plain comment review: state `COMMENTED`, body
@@ -32,7 +40,7 @@ permission, then test the JSON:
 if printf '%s' "$PR_JSON" | jq -e --arg perm "${AUTHOR_PERMISSION:-}" '
   .author.login as $author | .headRefOid as $head
   | (($perm | fromjson? | .permission?) // $perm) as $perm
-  | any(.labels[]?; .name == "merge-queue")
+  | any(.labels[]?; .name | IN("changes-requested", "merge-queue", "qa"))
     or ($author != null and $head != null and ($perm | IN("admin", "maintain", "write"))
       and any(.reviews[]?; .state == "COMMENTED" and .author.login == $author
         and .commit.oid == $head

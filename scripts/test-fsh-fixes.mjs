@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +47,12 @@ const pr = (reviews, extra = {}) => ({
 });
 const cases = [
   ["merge-queue label", pr([], { labels: [{ name: "merge-queue" }] }), "", true],
+  ["changes-requested label", pr([], { labels: [{ name: "changes-requested" }] }), "", true],
+  ["qa label", pr([], { labels: [{ name: "qa" }] }), "", true],
+  ["qa-failed stays on through unreviewed fix pushes", pr([], { labels: [{ name: "qa-failed" }] }), "", false],
+  ["qa-failed with the author's verdict on an older head", pr([verdict("## Verdict\n✅ approve", { commit: { oid: "b".repeat(40) } })], { labels: [{ name: "qa-failed" }] }), "write", false],
+  ["review label means ready for review, not reviewed", pr([], { labels: [{ name: "review" }] }), "write", false],
+  ["review plus other labels, no review record", pr([], { labels: [{ name: "review" }, { name: "needs-qa" }, { name: "qa-approved" }] }), "write", false],
   ["author's approve, write access", pr([verdict("# 🔍 Review\n\n## Verdict\n✅ approve — fine")]), "write", true],
   ["author's request changes, admin", pr([verdict("## Verdict\n\n❌ request changes — x")]), "admin", true],
   ["permission given as the operation's JSON", pr([verdict("## Verdict\n✅ approve")]), '{"login":"maintainer","permission":"write"}', true],
@@ -76,5 +82,22 @@ for (const bad of ["", "not json"]) {
   });
   assert.equal(result.stdout, "false", `review gate: unreadable get-pr output (${JSON.stringify(bad)}) must not count as reviewed`);
 }
+
+// Step 3 itself must not count the `review` label: SDLC.md uses it for "ready for review".
+const step3 = read("skills/om-auto-qa-pr/SKILL.md").match(/^3\. \*\*Review-first gate[\s\S]*?(?=^4\. )/m)?.[0];
+assert.ok(step3, "om-auto-qa-pr SKILL.md: step 3 not found");
+assert.doesNotMatch(step3, /`review`/, "om-auto-qa-pr step 3: the `review` label is not evidence of a review");
+
+// --- labels.enabled: false never lets a claiming skill skip the in-progress claim check ---
+for (const name of readdirSync(join(root, "skills"))) {
+  const path = `skills/${name}/references/rules.md`;
+  if (!existsSync(join(root, path))) continue;
+  const rules = read(path);
+  if (!rules.includes("labels.enabled: false")) continue;
+  assert.match(rules, /`labels\.enabled: false` → skip all label work and note (that|it) in the [^,]*, except claiming: it needs labels on and the `in-progress` label present, so with `false` \(or that label missing\) a run cannot claim: it does none of the work that needs the claim and reports that claiming needs labels on\./,
+    `${path}: labels.enabled text must match the claim procedure`);
+}
+assert.doesNotMatch(read("skills/om-close-fixed-issues/references/agentic-setup.md"), /degrade to assignee-only/,
+  "om-close-fixed-issues: labels off must not downgrade the claim");
 
 console.log("FSH fixes OK.");
