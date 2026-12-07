@@ -1,0 +1,52 @@
+# FSH fork only (see FSH.md): merge open-mercato/skills main into this fork's main weekly.
+name: fsh-upstream-sync
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: fsh-upstream-sync
+
+jobs:
+  sync:
+    if: github.repository == 'fullstackhouse/om-skills'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge upstream main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/open-mercato/skills.git
+          git fetch --quiet upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo 'Already up to date with upstream.'
+            exit 0
+          fi
+          if git merge --no-edit -m "chore: merge open-mercato/skills@$(git rev-parse --short upstream/main)" upstream/main; then
+            git push origin HEAD:main
+            exit 0
+          fi
+          conflicts=$(git diff --name-only --diff-filter=U | sed 's/^/- `/; s/$/`/')
+          git merge --abort
+          gh label create upstream-sync --color FBCA04 --description 'Upstream merge needs a human' 2>/dev/null || true
+          body=$(printf 'Merging `upstream/main` (%s) conflicts in:\n\n%s\n\nResolve by hand as described in FSH.md, then close this issue.\n\nRun: %s' \
+            "$(git rev-parse --short upstream/main)" "$conflicts" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          existing=$(gh issue list --label upstream-sync --state open --json number -q '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title 'Upstream sync conflicts' --label upstream-sync --body "$body"
+          fi
+          exit 1

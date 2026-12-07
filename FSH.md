@@ -1,0 +1,47 @@
+# Full Stack House fork
+
+This is Full Stack House's fork of [open-mercato/skills](https://github.com/open-mercato/skills).
+Every FSH repo that uses the `om-*` skills (Casteo, the apps built on it, and anything else on the
+FSH repo roster) installs them from here, pinned to one commit of this repo. Before the fork, each
+repo pinned upstream at a different point, or floated on upstream `main` with no review.
+
+## What lives where
+
+- **Here:** upstream's skills, plus FSH changes that every FSH repo wants (for example, QA against a
+  deployed PR preview). This repo is **public**: no client names, hosts, users or data.
+- **In each repo:** its own settings. That means `.ai/agentic.config.json`, the tracker and browser
+  descriptors (`.ai/trackers/`, `.ai/browsers/`), and thin repo-local overrides in
+  `.ai/skills/<skill>/SKILL.md`. A repo-specific rule never comes here.
+- **In the `fsh` plugin** (`fullstackhouse/skills`): FSH's own delivery skills (`fsh:deliver`,
+  `fsh:review-loop`, …). They call `om-*` skills by name where useful.
+
+## Keeping merges cheap
+
+Upstream moves fast (about a dozen commits a week). Every FSH change is a merge conflict waiting to
+happen, so:
+
+- Prefer a new file (`references/fsh-<topic>.md`, a new script) over editing upstream lines. Where
+  an upstream file must change, keep the hunk small and point to the new file.
+- Keep the skills product-agnostic, as upstream's lint gate requires (`scripts/lint.sh`).
+- A change upstream would accept should also go upstream as a PR. Don't wait for it to land.
+
+## Upstream sync
+
+`.github/workflows/fsh-upstream-sync.yml` merges `upstream/main` into `main` every Monday. A clean
+merge is pushed straight to `main`. A conflict opens (or updates) an issue labelled
+`upstream-sync`; resolve it by hand:
+
+```bash
+git remote add upstream https://github.com/open-mercato/skills.git   # once
+git fetch upstream && git merge upstream/main   # resolve, keep FSH intent, push
+```
+
+## Consuming repos
+
+A consumer pins this repo by commit, so a sync never changes a repo until its pin moves:
+
+- Casteo-style installers (`.ai/skills/tiers.json`): `"external": { "source": "fullstackhouse/om-skills", "ref": "<40-char sha>" }`.
+- Plain `skills` CLI: `npx skills add fullstackhouse/om-skills@<sha> --skill '<name>'`.
+
+Bump a pin with the repo's installer (`yarn install-skills --update` where supported) and ship it
+as an ordinary PR.
