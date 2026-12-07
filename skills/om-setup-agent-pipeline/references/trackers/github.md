@@ -59,8 +59,10 @@ tracker_repo() {
   else gh repo view --json nameWithOwner --jq .nameWithOwner; fi
 }
 
+# No `grep -q`: it exits at the first match, gh dies of SIGPIPE writing the rest,
+# and under `set -o pipefail` that reads as "label missing". grep without -q reads to EOF.
 label_exists() {
-  gh api --paginate "repos/$(tracker_repo)/labels" --jq '.[].name' | grep -Fxq "$1"
+  gh api --paginate "repos/$(tracker_repo)/labels" --jq '.[].name' | grep -Fx -- "$1" >/dev/null
 }
 
 # PR labels. $1 = label, $2 = PR number.

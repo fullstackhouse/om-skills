@@ -1117,7 +1117,7 @@ EXISTING=$(gl_list "projects/$(gl_project)/labels") || { echo "Could not read Gi
 EXISTING=$(printf '%s' "$EXISTING" | jq -r '.[].name')
 while IFS='|' read -r name color description; do
   [ -n "$name" ] || continue
-  printf '%s\n' "$EXISTING" | grep -Fxq "$name" || gl_create_label "$name" "$color" "$description"
+  printf '%s\n' "$EXISTING" | grep -Fx -- "$name" >/dev/null || gl_create_label "$name" "$color" "$description"
 done <<EOF
 review|#0366d6|Ready for code review
 changes-requested|#b60205|Reviewer requested changes
