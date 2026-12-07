@@ -3,9 +3,13 @@
 `set_pipeline_label` removes every other pipeline label. Four of them are not states an
 automated run may move a PR out of, because `SDLC.md` lets only people clear them:
 
-- `qa-failed` — QA failed. It stays a hard block until a human removes it, or a QA re-test
-  passes. A code review, an approval or a pushed fix never clears it.
-- `blocked`, `do-not-merge` — set and cleared by humans.
+- `qa-failed` — QA failed. It stays a hard block until a human removes it, normally a QA
+  reviewer after a passing re-test. A code review, an approval, a pushed fix or an automated QA
+  PASS never clears it.
+- `blocked`, `do-not-merge` — set and cleared by humans. One exception: a `blocked` that
+  automation applied when it gave up (its label event's actor is `CURRENT_USER`, or this skill's
+  own label-rationale comment records setting it) is the run's own stop state, not a human hold. A
+  later run treats it as `none` once the blocker is gone. Without that evidence it is a human's.
 - `qa` — a tester is on the PR right now.
 
 So before **every** `set_pipeline_label` call (approve → `merge-queue`, request changes →
@@ -26,8 +30,9 @@ PIPELINE_HOLD=$(printf '%s' "${PR_JSON:-}" | jq -er '
 - `none` — make the transition.
 - A hold label — keep it and skip `set_pipeline_label`. The submitted review still stands; only
   the pipeline label stays. Say in the report and the label-rationale comment that the hold was
-  kept and who clears it (`qa-failed`: a human, or a passing QA re-test).
+  kept and who clears it (`qa-failed`: a human, after a QA re-test).
 - `unreadable` — read the labels again; if they still cannot be read, skip the transition and
   report it. Never move the label on a guess.
 
-Meta labels are unaffected: `needs-qa` is still re-applied to request a QA re-test.
+Meta labels are unaffected: after a fix lands on a `qa-failed` PR, `needs-qa` is still re-applied
+to request a QA re-test.

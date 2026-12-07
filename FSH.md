@@ -73,5 +73,7 @@ as an ordinary PR.
   `set_pipeline_label` clears every other pipeline label, so approving a PR that carried
   `qa-failed` moved it to `merge-queue` and dropped the QA failure. Before every transition these
   skills now check for a hard hold (`qa-failed`, `blocked`, `do-not-merge`, active `qa`) and keep
-  it; the review itself still stands. Only a human or a passing QA re-test clears `qa-failed`.
+  it; the review itself still stands. Only a human clears `qa-failed`, normally a QA reviewer
+  after a passing re-test. A `blocked` that automation set itself when it gave up stays liftable by
+  a later run.
   Spec: `references/fsh-pipeline-hold.md` in each of those skills.
