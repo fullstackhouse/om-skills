@@ -27,9 +27,11 @@ permission, then test the JSON:
 
 ```bash
 # $PR_JSON: get-pr {prNumber} with fields reviewDecision,labels,author,reviews,headRefOid
-# $AUTHOR_PERMISSION: get-collaborator-permission for .author.login; empty when it fails
+# $AUTHOR_PERMISSION: get-collaborator-permission for .author.login (its output or just
+#   its .permission value); empty when it fails
 if printf '%s' "$PR_JSON" | jq -e --arg perm "${AUTHOR_PERMISSION:-}" '
   .author.login as $author | .headRefOid as $head
+  | (($perm | fromjson? | .permission?) // $perm) as $perm
   | any(.labels[]?; .name == "merge-queue")
     or ($author != null and $head != null and ($perm | IN("admin", "maintain", "write"))
       and any(.reviews[]?; .state == "COMMENTED" and .author.login == $author

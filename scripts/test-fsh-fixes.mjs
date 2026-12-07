@@ -49,6 +49,8 @@ const cases = [
   ["merge-queue label", pr([], { labels: [{ name: "merge-queue" }] }), "", true],
   ["author's approve, write access", pr([verdict("# 🔍 Review\n\n## Verdict\n✅ approve — fine")]), "write", true],
   ["author's request changes, admin", pr([verdict("## Verdict\n\n❌ request changes — x")]), "admin", true],
+  ["permission given as the operation's JSON", pr([verdict("## Verdict\n✅ approve")]), '{"login":"maintainer","permission":"write"}', true],
+  ["read permission given as JSON", pr([verdict("## Verdict\n✅ approve")]), '{"login":"maintainer","permission":"read"}', false],
   ["CRLF body with a blank line", pr([verdict("## Verdict\r\n\r\n✅ approve")]), "maintain", true],
   ["outside contributor's own verdict", pr([verdict("## Verdict\n✅ approve")]), "read", false],
   ["permission lookup failed", pr([verdict("## Verdict\n✅ approve")]), "", false],

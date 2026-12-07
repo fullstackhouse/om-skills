@@ -76,7 +76,7 @@ In PR mode this skill consumes a `{prNumber}` (the `PR:` reference line a PR-pro
      review verdict, not fixes pushed to someone else's branch), then run
      the QA pass below. If it comes back `changes-requested` and unfixable, do not
      sign off QA — capture what UI evidence is meaningful or stop with that blocker.
-   - **Already reviewed** — any of those signals — go straight to QA.
+   - **Already reviewed** — any of those signals — proceed straight to QA.
 
 4. **Scope the UI surface from the diff.** Establish what changed and where a
    human would see it.
