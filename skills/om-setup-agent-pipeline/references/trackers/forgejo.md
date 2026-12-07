@@ -1387,7 +1387,7 @@ EXISTING=$(fj_labels) || { echo "Could not read Forgejo labels" >&2; exit 1; }
 EXISTING=$(printf '%s' "$EXISTING" | jq -r '.[].name')
 while IFS='|' read -r name color description; do
   [ -n "$name" ] || continue
-  printf '%s\n' "$EXISTING" | grep -Fxq "$name" || fj_create_label "$name" "$color" "$description"
+  printf '%s\n' "$EXISTING" | grep -Fx -- "$name" >/dev/null || fj_create_label "$name" "$color" "$description"
 done <<EOF
 review|#0366d6|Ready for code review
 changes-requested|#b60205|Reviewer requested changes
