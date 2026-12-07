@@ -46,8 +46,9 @@ never drive any other host.
 ## Procedure
 
 1. **Checkout (step 6), read-only and light.** Create the worktree exactly as in
-   `references/worktree-setup.md`, but skip the dependency install. The worktree is only for
-   reading the diff and the test layout. Record `PR_HEAD_SHA`.
+   `references/worktree-setup.md`. Skip the app's build and boot. Install dependencies only when the
+   browser descriptor's runner needs repo packages (for example, the repo's own Playwright).
+   Record `PR_HEAD_SHA`.
 2. **Wait for the preview.** Run **wait-preview** `{prNumber}` `"$PR_HEAD_SHA"`. On failure, do
    not fall back to a local boot silently: record the environment blocker in the report, as the
    step-7 failure path says, and stop. The exception is a descriptor that says the preview is
@@ -58,6 +59,14 @@ never drive any other host.
    `{"source":"preview","baseUrl":…,"headSha":…,"role":…}` so the report records what was tested.
 5. **Sign in.** Run **login** with the chosen role before step 9. Each checkpoint screenshot must
    show the preview at `BASE_URL`, never a page on another host.
+
+6. **Re-check the head before results land.** Just before posting evidence or applying any QA
+   label, re-read the PR head. If it moved since step 2, the run is stale: post no sign-off, report
+   it, and re-run against the new head.
+
+**Real data.** A preview may hold a copy of real client data, for example when it is cloned from a
+dev or staging database. Follow the descriptor's data rules. When it gives none, screenshot only
+records the QA role created itself, or pages with no third-party records on them.
 
 The report's environment line names the preview URL and the commit it served. A PASS on a preview
 that served another commit is not a PASS.
