@@ -49,7 +49,8 @@ const cases = [
   ["merge-queue label", pr([], { labels: [{ name: "merge-queue" }] }), "", true],
   ["changes-requested label", pr([], { labels: [{ name: "changes-requested" }] }), "", true],
   ["qa label", pr([], { labels: [{ name: "qa" }] }), "", true],
-  ["qa-failed label", pr([], { labels: [{ name: "qa-failed" }] }), "", true],
+  ["qa-failed stays on through unreviewed fix pushes", pr([], { labels: [{ name: "qa-failed" }] }), "", false],
+  ["qa-failed with the author's verdict on an older head", pr([verdict("## Verdict\n✅ approve", { commit: { oid: "b".repeat(40) } })], { labels: [{ name: "qa-failed" }] }), "write", false],
   ["review label means ready for review, not reviewed", pr([], { labels: [{ name: "review" }] }), "write", false],
   ["review plus other labels, no review record", pr([], { labels: [{ name: "review" }, { name: "needs-qa" }, { name: "qa-approved" }] }), "write", false],
   ["author's approve, write access", pr([verdict("# 🔍 Review\n\n## Verdict\n✅ approve — fine")]), "write", true],
@@ -93,7 +94,7 @@ for (const name of readdirSync(join(root, "skills"))) {
   if (!existsSync(join(root, path))) continue;
   const rules = read(path);
   if (!rules.includes("labels.enabled: false")) continue;
-  assert.match(rules, /`labels\.enabled: false` → skip all label work and note (that|it) in the [^,]*, except claiming: it needs labels on and the `in-progress` label present, so with `false` \(or that label missing\) a skill that claims cannot acquire a claim and stops before work\./,
+  assert.match(rules, /`labels\.enabled: false` → skip all label work and note (that|it) in the [^,]*, except claiming: it needs labels on and the `in-progress` label present, so with `false` \(or that label missing\) a run cannot claim: it does none of the work that needs the claim and reports that claiming needs labels on\./,
     `${path}: labels.enabled text must match the claim procedure`);
 }
 assert.doesNotMatch(read("skills/om-close-fixed-issues/references/agentic-setup.md"), /degrade to assignee-only/,

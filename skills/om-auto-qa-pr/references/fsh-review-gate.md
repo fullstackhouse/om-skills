@@ -3,12 +3,16 @@
 Step 3 counts a PR as reviewed when `reviewDecision` holds a verdict or this check sets
 `FSH_REVIEWED=true`. It reads two kinds of record:
 
-- **A pipeline label that only a review can set.** In `SDLC.md`'s label state machine a review
-  moves a PR to `changes-requested` or `merge-queue`; a queued `needs-qa` PR waits in `merge-queue`
-  and a QA reviewer moves it on to `qa`, then `qa-failed` on failure. A PR reaches any of these
-  four only through a review, so each one records that a review happened.
+- **A pipeline label set after a review.** In `SDLC.md`'s label state machine a review moves a PR
+  to `changes-requested` or `merge-queue`, and a QA reviewer moves a queued `needs-qa` PR from
+  `merge-queue` to `qa` while testing. Like `reviewDecision`, these labels are not tied to a head.
+  `om-qa-batch` also sets `merge-queue` on a batch PR from a tester's verdict; its parts were
+  reviewed when they merged into the batch.
 
-  **`review` is not one of them.** It means "ready for review": every ready PR starts with it, and
+  **`qa-failed` is not one of them.** It stays on while the author pushes fixes for the re-test
+  (`SDLC.md`), so the head it carries is usually one no reviewer has read.
+
+  **Nor is `review`.** It means "ready for review": every ready PR starts with it, and
   a fixed PR goes back to it for the next review round. It does not show that any review happened,
   so on its own it leaves the PR unreviewed and QA runs `om-auto-review-pr` first.
 - **A maintainer's verdict on their own PR, posted as a COMMENTED review.** GitHub refuses an
@@ -36,7 +40,7 @@ permission, then test the JSON:
 if printf '%s' "$PR_JSON" | jq -e --arg perm "${AUTHOR_PERMISSION:-}" '
   .author.login as $author | .headRefOid as $head
   | (($perm | fromjson? | .permission?) // $perm) as $perm
-  | any(.labels[]?; .name | IN("changes-requested", "merge-queue", "qa", "qa-failed"))
+  | any(.labels[]?; .name | IN("changes-requested", "merge-queue", "qa"))
     or ($author != null and $head != null and ($perm | IN("admin", "maintain", "write"))
       and any(.reviews[]?; .state == "COMMENTED" and .author.login == $author
         and .commit.oid == $head
