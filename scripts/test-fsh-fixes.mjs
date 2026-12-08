@@ -395,4 +395,14 @@ assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
   }
 }
 
+// Consumers pin this repo and unpack its GitHub archive with installers that accept only regular
+// files and directories: one symlink anywhere in the tree makes every pin of that commit fail.
+{
+  const tracked = spawnSync("git", ["ls-files", "-s"], { cwd: root, encoding: "utf8" });
+  assert.equal(tracked.status, 0, "git ls-files failed");
+  const links = tracked.stdout.split("\n").filter((line) => line.startsWith("120000 ")).map((line) => line.split("\t")[1]);
+  assert.deepEqual(links, [], `no symlinks in the tree (consumer installers reject them): ${links.join(", ")}`);
+}
+
 console.log("FSH fixes OK.");
+
