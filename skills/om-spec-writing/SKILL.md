@@ -79,7 +79,7 @@ Supersedes: {repo-relative path of a prior spec this replaces, optionally `— s
 {Primary module, reused components and cross-system effects; current consumers and dependencies on future work. Use a small Mermaid flow only if it clarifies these effects, label existing/new/planned components and add a prose takeaway.}
 
 ## 📝 How It Works
-{Required when the change spans 2+ modules or an external system, or adds a job, retry or lifecycle; else omit. At most 3 Mermaid diagrams, arrows named after real commands and events: `references/fsh-how-it-works.md`.}
+{Required when the change spans 2+ modules or an external system, or adds a job, retry or lifecycle; else omit. At most 3 Mermaid diagrams, arrows named after real commands and events; its module flowchart replaces the Architecture flow: `references/fsh-how-it-works.md`.}
 
 ## 📝 Data Model
 {Entities, fields, relations, migrations; sensitive-data handling}

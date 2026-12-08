@@ -98,7 +98,7 @@ as an ordinary PR.
 - **Entrypoint lessons** (`om-prepare-test-env`). Ask once whether to run managed or boot once
   (managed when unattended); detach the long-lived owner with `nohup` plus a new session (`setsid`,
   or Perl's on macOS) and tear down its process group; verify the rebuild in before/after QA;
-  keep the bootstrap lock a file inside the lock directory; and four smaller traps.
+  make the lock a file (`owner.json`) inside the lock directory; and four smaller traps.
   Spec: `skills/om-prepare-test-env/references/fsh-entrypoint-lessons.md`.
 - **32 KiB AGENTS.md chain budget** (`om-create-agents-md`). Every root-to-leaf `AGENTS.md` chain
   stays within Codex's default `project_doc_max_bytes`, checked after every change.

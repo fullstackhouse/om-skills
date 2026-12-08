@@ -11,6 +11,8 @@ a long chain is not lower priority; it is absent.
 - Check after every change to any `AGENTS.md`, in step 6 and again on the final draft: every
   chain through the target, which for the root file means every chain in the repository. When
   the repository has its own budget check (a script or a CI job), run it as well.
+- Codex reads `AGENTS.override.md` in place of `AGENTS.md` in a directory that has one; measure
+  that file there instead.
 - Over budget: move long procedure, option tables and worked examples into a document the file
   points to and the agent reads on demand. Hard rules, boundaries and routing stay in the file.
 
@@ -21,7 +23,7 @@ draft standing in for the target file:
 # agents_chain_max <target AGENTS.md, repo-relative> <draft file>
 agents_chain_max() {
   target_dir=$(dirname "$1")
-  { printf '%s\n' "$1"; git ls-files -co --exclude-standard | grep -E '(^|/)AGENTS\.md$'; } | sort -u |
+  { printf '%s\n' "$1"; git -c core.quotePath=false ls-files -co --exclude-standard | grep -E '(^|/)AGENTS\.md$'; } | sort -u |
   while IFS= read -r leaf; do
     dir=$(dirname "$leaf")
     if [ "$target_dir" != . ]; then

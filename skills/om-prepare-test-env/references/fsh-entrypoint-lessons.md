@@ -31,28 +31,34 @@ detach() {
   if command -v setsid >/dev/null 2>&1; then
     nohup setsid "$@" </dev/null >>"$LOG" 2>&1 &
   else
-    nohup perl -MPOSIX=setsid -e 'setsid(); exec @ARGV or die "exec: $!\n"' "$@" </dev/null >>"$LOG" 2>&1 &
+    nohup perl -MPOSIX=setsid -e 'setsid(); exec { $ARGV[0] } @ARGV or die "exec: $!\n"' "$@" </dev/null >>"$LOG" 2>&1 &
   fi
   OWNER_PID=$!
+  i=0   # the new session exists only once setsid has run: poll, bounded
+  until [ "$(ps -o pgid= -p "$OWNER_PID" 2>/dev/null | tr -d ' ')" = "$OWNER_PID" ]; do
+    i=$((i + 1)); [ "$i" -le 50 ] || return 1; sleep 0.1
+  done
 }
 ```
 
 Call it from the generated non-interactive `sh` script, where a background job does not lead its
-own process group. After the start, check that `ps -o pgid= -p "$OWNER_PID"` prints
-`$OWNER_PID`, then record the PID beside the lock (below). If the repo's runner tears the
+own process group. It fails when the owner never leads its own group within 5 s; record the PID
+beside the lock (below) once it succeeds. If the repo's runner tears the
 environment down once the process that launched it exits, turn that off with the runner's own
 switch: teardown is the down script's job.
 
-Teardown signals the whole group, waits (bounded), then escalates:
+Teardown signals the whole group, waits (bounded), then escalates. Use `kill -s`: dash, the
+`/bin/sh` of Debian and Ubuntu, rejects `kill -TERM -- -<pgid>`, and `|| true` would hide it:
 
 ```sh
-kill -TERM -- "-$OWNER_PID" 2>/dev/null || true
+kill -s TERM -- "-$OWNER_PID" 2>/dev/null || true
 # after the wait, if anything is left:
-kill -KILL -- "-$OWNER_PID" 2>/dev/null || true
+kill -s KILL -- "-$OWNER_PID" 2>/dev/null || true
 ```
 
 If the owner is already gone, stop only the listener on the descriptor's recorded app port
-(`lsof -t -iTCP:"$PORT" -sTCP:LISTEN`). Never kill by process name.
+(`lsof -t -iTCP:"$PORT" -sTCP:LISTEN`), and only when its command line matches the recorded
+launch command. Never kill by process name.
 
 ## Before/after QA on one worktree
 
@@ -61,8 +67,8 @@ repo's runner may reuse its own build cache or state file regardless of `--force
 byte-identical "before" and "after" screenshots and a `startedAt` that never moved.
 
 - Boot the second commit with `--force-rebuild`, not `--force`.
-- Verify the rebuild instead of inferring it: `startedAt` moved, and the database came up on a
-  new port. A new database means rows you seeded are gone, so seed again.
+- Verify the rebuild instead of inferring it: `startedAt` moved and `builtCommit` (below) equals
+  `HEAD`. The database is new too, so rows you seeded are gone: seed again.
 - Record the built commit (`git rev-parse HEAD`) in the descriptor as `builtCommit`, and force a
   rebuild whenever it differs from `HEAD` or is missing.
 - To switch, run the down script and confirm the port is free. Deleting the runner's state file
@@ -71,9 +77,12 @@ byte-identical "before" and "after" screenshots and a `startedAt` that never mov
 ## The lock and the files around it
 
 - If the bootstrap lock **is** the `test-env.lock` directory, the `trap` that releases it also
-  deletes the PID files teardown needs. Keep the directory and make the lock a file inside it
-  (`test-env.lock/bootstrap.pid`, created atomically with `set -C`). Remove only that file on
-  exit.
+  deletes the PID files teardown needs. This replaces the contract's `mkdir` lock: keep the
+  directory (`mkdir -p`) and make the lock its `owner.json`, created atomically with
+  `set -C; printf … > "$LOCK_DIR/owner.json"` (PowerShell: `[IO.File]::Open($path, 'CreateNew')`).
+  Stale takeover works on that file as before (owner PID dead → remove it, retake), and so does
+  holding it for the environment's lifetime. Release removes only `owner.json`; the owner's PID
+  file stays beside it for teardown.
 - Keep generated files on names `.gitignore` already covers: check with
   `git check-ignore -q <path>` before inventing a log or PID file name. Put PID files inside the
   lock directory, and the boot log on an ignored name, or add the ignore entry in the same
@@ -90,9 +99,9 @@ byte-identical "before" and "after" screenshots and a `startedAt` that never mov
   whole boot, at most three times, only when the log contains
   `waiting for container ports to be bound to the host`. Any other failure stops at once.
 - **Stale listener on the preferred port.** Before booting, probe the preferred app port. A
-  listener that is this repo's app server (check its command line), answers no HTTP request, and
-  is recorded in no descriptor is left over from a dead run: stop it so the boot gets its
-  preferred port. Leave anything else alone.
+  listener that answers no HTTP request, is recorded in no live descriptor, and whose PID an
+  earlier run recorded or whose command line matches the recorded launch command is left over
+  from a dead run: stop it so the boot gets its preferred port. Leave anything else alone.
 - **Client-hydrated login page.** Filling the form right after `domcontentloaded` fires before
   the page attaches its handler, and the page stays on the login URL. Wait for `networkidle`,
   fill and submit, then poll the page URL. The transition after login is client-side, so waits

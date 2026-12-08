@@ -4,28 +4,47 @@ A squash merge lands the parent PR as one new commit, while a PR stacked on it (
 still carries the parent's original commits. Left alone, the child conflicts with the base
 wherever it edited the parent's lines, and its commit list still shows the parent's commits, so
 anything that reads commits (changelog or release-note generators, commit-message checks)
-counts them again. Merging the base into the child does not help: it keeps those commits.
-Replay only the child's own commits instead.
+counts them again. Merging the base into the child does not help: it keeps those commits, and
+that is what the `mergeable == "CONFLICTING"` route in step 1 would do. Replay only the child's
+own commits instead.
+
+## Is it stacked?
+
+`C` is stacked on a merged parent `P` only when all of these hold:
+
+- `P` is a merged PR whose head branch is `C`'s base, or that `C` names ("Stacked on #P" in its
+  body): find it with **list-prs** (merged, head = `C`'s base) or **get-pr** for the named number;
+- `C`'s base is not the configured `baseBranch` and not a long-lived branch (protected, or a
+  release or integration branch other PRs also target);
+- `P`'s base differs from `P`'s head branch, and that head branch was deleted or still points at
+  `P`'s final head (`headRefOid`): nothing landed on it after the merge;
+- `git fetch origin <P headRefOid> <C headRefOid>` succeeds and
+  `git merge-base --is-ancestor <P headRefOid> <C headRefOid>` holds.
+
+`C`'s base is an **open** PR's branch: stop with "stacked on #P; land it first". Merging now
+would land `C` into the parent's branch.
 
 ## When
 
-- **Before merging (step 1).** The PR's base is the branch of a merged PR, or the PR names a
-  merged parent (for example "Stacked on #P" in its body) whose final head is still in its
-  history (`git merge-base --is-ancestor <P headRefOid> <C headRefOid>`). Restack it, wait for
-  CI on the new head, then continue with step 2. When the base is still an open PR's branch,
-  stop with "stacked on #P; land it first": merging now would land it into the parent's branch.
-- **After merging (step 4).** Once the merge has landed, restack every open PR whose base is
-  this PR's head branch (**list-prs**, open, base = this PR's `headRefName`). A merge only queued
-  to happen once checks pass has not landed: name those PRs in the report instead.
+- **Before merging.** Check this before step 1's `CONFLICTING` route. Restack only once step 2
+  passes up to the QA head check: no hard block or active `qa`, the QA gate satisfied, no live
+  claim (`references/rules.md`). A PR the skill would refuse is never rewritten. After the
+  restack, wait for CI on the new head (at most `ci.maxWaitMinutes`), then run the QA head
+  check at the new head (`references/fsh-approval-carry.md`).
+- **After merging.** Before calling **merge-pr**, list the open PRs whose base is this PR's head
+  branch (**list-prs**, open, base = `headRefName`): once the branch is deleted, GitHub retargets
+  them to this PR's base and that query finds nothing. Once the merge has landed, restack each of
+  them. A merge only queued to happen once checks pass has not landed: name those PRs in the
+  report instead. Skip a child that carries `qa-failed`, `do-not-merge`, `blocked`, an active
+  `qa`, `in-progress` or another live claim, and report it with the reason.
 
 ## Restack one child
-
-`P` is the merged parent, `C` the stacked child.
 
 1. **get-pr** `P` for `headRefOid` (its final head) and `baseRefName` (`<base>` below). **get-pr**
    `C` for `headRefName`, `headRefOid`, `baseRefName` and whether its head branch lives in this
    repository. A head in a fork: post the commands below on `C` for its author and skip it.
-2. In a worktree at `C`'s head, run `git fetch origin <base>`, then
+2. In a temporary worktree at `C`'s head (`git worktree add --detach <tmp dir> <C headRefOid>`,
+   removed when done), run `git fetch origin <base>`, then
    `git rebase --onto origin/<base> <P headRefOid>`. It replays only the commits after the
    parent's final head.
 3. On a conflict, run `git rebase --abort`, report the files and stop. Don't resolve it here:
@@ -43,6 +62,11 @@ Replay only the child's own commits instead.
    range-diff result. Write no `QA head:` line: the change is the same, but only a QA reviewer
    records QA heads. The next merge of `C` carries its approval across this restack per
    `references/fsh-approval-carry.md`.
+8. PRs stacked on `C` still carry `C`'s old commits. Move each one that passes the skip rules
+   above onto `C`'s new head the same way, keeping its base:
+   `git rebase --onto <C new head> <C headRefOid>`, verified with
+   `git range-diff <C headRefOid>..<its old head> <C new head>..HEAD`, pushed and commented as in
+   6 and 7.
 
-Report each restacked child (old → new head) in the merge report, and each child you skipped
-with the reason.
+Report each restacked PR (old → new head) in the merge report, and each one you skipped with the
+reason.

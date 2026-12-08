@@ -960,6 +960,7 @@ jq -n --arg t "<title>" --argjson draft "$DRAFT" \
   "$FJ_JQ_DEFS"'{title: (if $draft and ($t | test(fj_draft_re; "i") | not) then "WIP: " + $t else $t end)}' \
   | fj_write PATCH "repos/$(fj_repo)/pulls/{prNumber}" >/dev/null
 jq -n --rawfile b <body-file> '{body: $b}' | fj_write PATCH "repos/$(fj_repo)/pulls/{prNumber}" >/dev/null
+jq -n --arg b "<branch>" '{base: $b}' | fj_write PATCH "repos/$(fj_repo)/pulls/{prNumber}" >/dev/null   # retarget (stacked PR)
 ```
 
 #### close-pr
