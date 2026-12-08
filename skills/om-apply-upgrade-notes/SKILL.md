@@ -66,6 +66,11 @@ customization without asking.
    - **Local-only operation** — a section only the installed copy has. Always keep it; list it in
      the report.
 
+   **Helper scripts** shipped beside a descriptor (`references/trackers/<tracker>-*.mjs`, e.g.
+   `github-qa-evidence.mjs` for **attach-image-evidence**) install next to it in `.ai/trackers/`.
+   A missing helper is additive: copy it. One identical to the shipped copy: skip it. Any other
+   difference: show the diff and ask before replacing it.
+
    When the installed descriptor has no local edits at all (the diff is a strict subset relation),
    offer the simple path: replace the whole file with the shipped copy.
 

@@ -10,6 +10,7 @@ against them — not against the copies shipped in this repo:
 |--------------------|--------------|-------------|
 | `.ai/trackers/<tracker>.md` (tracker descriptor — the file every tracker operation executes from) | `om-setup-agent-pipeline` | Manual re-sync (see below) |
 | `.ai/browsers/<provider>.md` (browser automation and autonomous provisioning operations) | `om-setup-agent-pipeline` | Manual re-sync (see below) |
+| `.ai/trackers/github-qa-evidence.mjs` (the GitHub descriptor's evidence-page helper) | `om-setup-agent-pipeline` | `om-apply-upgrade-notes` copies the shipped version |
 | `.ai/agentic.config.json` | `om-setup-agent-pipeline`; optional `agentHarness` section by `om-setup-agent-harness` | Re-run the owning setup skill; both preserve unrelated values |
 | `.claude/output-styles/om-harness-review.md` (optional) | `om-setup-agent-harness` | Re-run `/om-setup-agent-harness` and review the diff before replacing local edits |
 | `.claude/hooks/om-harness/*.sh` + `PreToolUse` entries in `.claude/settings.json` (optional prevention hooks) | `om-setup-agent-harness` | Re-run `/om-setup-agent-harness` and review the diff before replacing local edits |
@@ -999,3 +1000,25 @@ without it keep obsolete PRs open with a visible upgrade requirement. Update the
 buddy skill and its references together. The status template omits dashboard
 URLs/startup details, including inside JSON; existing own comments drop the
 legacy Dashboard line on their next safe update. Dashboard access remains local.
+
+## FSH fork notes
+
+Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
+
+### 2026-12-08: GitHub image evidence renders in private repositories (FSH fork)
+
+**Re-sync `.ai/trackers/github.md` and install `.ai/trackers/github-qa-evidence.mjs`.** The GitHub
+descriptor's **attach-image-evidence** used to embed `raw.githubusercontent.com` URLs in the
+comment. A private repository serves those only with a token, so its screenshots never rendered,
+and the comment said so. The operation now runs a dependency-free Node helper that writes the
+images and an embedding `README.md` to a history-free `qa-evidence-pr-<n>` branch, then comments a
+link to that page; GitHub renders it with the viewer's own login. Later QA rounds append to the
+same page. A public repository still gets the images inline in the comment as well.
+
+`om-apply-upgrade-notes` installs the helper next to the descriptor (copy it from
+`om-setup-agent-pipeline`'s `references/trackers/` by hand otherwise) and commit it with the
+descriptor. Until it is installed, the new descriptor section posts the artifact paths instead of
+images. Evidence branches made by the old section (a copy of the default branch with images in a
+subfolder) stay untouched: a PR that has one gets its page on `qa-evidence-pr-<n>-page`.
+`node .ai/trackers/github-qa-evidence.mjs rebuild --branch <branch>` turns an old branch into
+pages that embed its images.

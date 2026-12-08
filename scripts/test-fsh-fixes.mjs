@@ -34,6 +34,9 @@ label_exists '${label}'
   }
 }
 
+// --- attach-image-evidence helper (GitHub descriptor): node:test cases, reported at exit ---
+await import("./test-fsh-qa-evidence.mjs");
+
 // --- om-auto-qa-pr review-first gate: FSH signals (references/fsh-review-gate.md) ---
 const gateDoc = read("skills/om-auto-qa-pr/references/fsh-review-gate.md");
 const gate = gateDoc.match(/```bash\n([\s\S]*?)```/)?.[1];
