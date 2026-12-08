@@ -85,7 +85,7 @@ as an ordinary PR.
   pushes with `--force-with-lease`. Spec: `skills/om-approve-merge-pr/references/fsh-stacked-prs.md`.
 - **A merge approval carries across landing work** (`om-approve-merge-pr`). The QA head check no
   longer asks for a new yes after a rebase, a base merge, a restack or a mechanical conflict fix:
-  `git range-diff` (plus `git show --remerge-diff` for merges) must show no new behaviour, and the
+  `git range-diff` (plus `git log --remerge-diff` for merges) must show no new behaviour, and the
   skill comments `Merge approval carried to: <sha>` without writing a `QA head:` line. Every other
   gate still applies at the new head. Spec: `skills/om-approve-merge-pr/references/fsh-approval-carry.md`.
 - **How It Works diagrams in specs** (`om-spec-writing`). A spec whose change spans two or more

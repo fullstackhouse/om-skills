@@ -222,7 +222,7 @@ for (const [doc, text] of [
   [stackedDoc, "land it first"],
   [carryDoc, "git range-diff origin/<base> <old head> <new head>"],
   [carryDoc, "git range-diff <parent head>..<old head> origin/<base>..<new head>"],
-  [carryDoc, "git log --first-parent --merges --remerge-diff --format=%H <old head>..<new head>"],
+  [carryDoc, "git log --first-parent --merges --remerge-diff --format=%H <new head> ^<old head> ^origin/<base>"],
   [carryDoc, "Merge approval carried to: <new head>"],
 ]) assert.ok(doc.includes(text), `merge-flow docs: missing ${text}`);
 assert.match(stackedDoc, /Write no `QA head:` line/, "a restack must not write a QA head");
@@ -282,7 +282,7 @@ assert.match(read("skills/om-setup-agent-pipeline/references/trackers/TEMPLATE.m
     const landing = git("range-diff", "origin/main", oldHead, mergeHead);
     assert.match(landing, /^1: +\w+ = 1: +\w+ child 1$/m, `a base merge is landing work:\n${landing}`);
     assert.doesNotMatch(landing, /^\S+: +\S+ [<>!]/m, "a base merge pairs every commit");
-    const remerge = (from, to) => git("log", "--first-parent", "--merges", "--remerge-diff", "--format=%H", `${from}..${to}`);
+    const remerge = (from, to) => git("log", "--first-parent", "--merges", "--remerge-diff", "--format=%H", to, `^${from}`, "^origin/main");
     assert.equal(remerge(oldHead, mergeHead), mergeHead, "a clean base merge shows no resolution");
     // A conflicted merge resolved with new logic shows up in the documented remerge-diff log.
     git("checkout", "-q", "main"); commit("child.txt", "base edit\n", "base edits child.txt"); git("update-ref", "refs/remotes/origin/main", "main");
@@ -330,6 +330,9 @@ const detach = lessons.match(/```sh\n(# detach <command[\s\S]*?)```/)?.[1];
 assert.ok(detach, "fsh-entrypoint-lessons.md: detach snippet not found");
 const teardown = lessons.match(/```sh\n(kill -s TERM[\s\S]*?)```/)?.[1];
 assert.ok(teardown, "fsh-entrypoint-lessons.md: teardown snippet not found");
+// Test the TERM line on its own: the KILL escalation would otherwise mask a TERM line the shell rejects.
+const termLine = teardown.split("\n")[0];
+assert.match(teardown, /^kill -s KILL -- "-\$OWNER_PID"/m, "fsh-entrypoint-lessons.md: teardown escalates to KILL with kill -s");
 const shells = ["sh", "dash", "bash"].filter((shell) => !spawnSync(shell, ["-c", "true"]).error);
 for (const [variant, snippet, shell] of shells.flatMap((shell) => [["as written", detach, shell], ["perl fallback", detach.replace("command -v setsid", "false"), shell]])) {
   if (variant === "perl fallback" && spawnSync("perl", ["-e", "1"]).error) continue;
@@ -343,7 +346,7 @@ detach sh -c 'sleep 30 & echo $! > "${dir}/child.pid"; wait' || { echo "owner do
 [ "$(ps -o pgid= -p "$OWNER_PID" | tr -d ' ')" = "$OWNER_PID" ] || { echo "owner does not lead its group"; exit 1; }
 i=0; while [ ! -s "${dir}/child.pid" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 CHILD=$(cat "${dir}/child.pid")
-${teardown}
+${termLine}
 i=0; while kill -0 "$CHILD" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 kill -0 "$CHILD" 2>/dev/null && { echo "group teardown left the child running"; exit 1; }
 exit 0
@@ -376,6 +379,8 @@ assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
     put("pkg/ab/AGENTS.override.md", 9); put("pkg/c/AGENTS.override.md", 3000);
     assert.equal(chain("AGENTS.md"), "3070 pkg/c/AGENTS.md", "AGENTS.override.md stands in for AGENTS.md, also in a directory with only an override");
     assert.equal(chain("pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "an override elsewhere leaves the target's chains alone");
+    assert.equal(chain("./pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "a ./ prefix still lets the draft stand in for the target");
+    assert.equal(chain("pkg/ab/AGENTS.md"), "109 pkg/ab/AGENTS.md", "a target shadowed by an override is measured as the override Codex reads");
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

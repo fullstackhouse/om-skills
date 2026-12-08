@@ -16,7 +16,8 @@ again for it. Ask only when the diff shows the PR's own behaviour changed.
    `git range-diff <parent head>..<old head> origin/<base>..<new head>` (fetch `<parent head>`
    too). For merges of the base
    into the branch, also read
-   `git log --first-parent --merges --remerge-diff --format=%H <old head>..<new head>`, which
+   `git log --first-parent --merges --remerge-diff --format=%H <new head> ^<old head> ^origin/<base>`,
+   which
    shows how each merge in the range resolved its conflicts (git 2.36 or later). Judge from these
    diffs, never from commit messages.
 3. **Landing work only:** post a **comment-pr** with the old and new heads, one line on what

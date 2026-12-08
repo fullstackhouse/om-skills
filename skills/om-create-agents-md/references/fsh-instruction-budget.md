@@ -22,6 +22,9 @@ draft standing in for the target file:
 ```sh
 # agents_chain_max <target AGENTS.md, repo-relative> <draft file>
 agents_chain_max() {
+  set -- "${1#./}" "$2"
+  case "$1" in */*) shadow="${1%/AGENTS.md}/AGENTS.override.md" ;; *) shadow=AGENTS.override.md ;; esac
+  [ -f "$shadow" ] && echo "warning: $shadow shadows $1; measuring the override" >&2
   target_dir=$(dirname "$1")
   { printf '%s\n' "$1"; git -c core.quotePath=false ls-files -co --exclude-standard | grep -E '(^|/)AGENTS(\.override)?\.md$' | sed 's/\.override\.md$/.md/'; } | sort -u |
   while IFS= read -r leaf; do
@@ -32,7 +35,7 @@ agents_chain_max() {
     total=0
     while :; do
       if [ "$dir" = . ]; then file=AGENTS.md; else file="$dir/AGENTS.md"; fi
-      [ -f "${file%.md}.override.md" ] && [ "$file" != "$1" ] && file="${file%.md}.override.md"
+      [ -f "${file%.md}.override.md" ] && file="${file%.md}.override.md"
       if [ "$file" = "$1" ]; then total=$((total + $(wc -c < "$2")))
       elif [ -f "$file" ]; then total=$((total + $(wc -c < "$file"))); fi
       [ "$dir" = . ] && break

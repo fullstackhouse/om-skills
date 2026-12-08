@@ -22,23 +22,27 @@ own commits instead.
     ancestor check below.
 - `P`'s head branch was deleted or still points at `P`'s final head (`headRefOid`): nothing
   landed on it after the merge.
-- `git fetch origin <P headRefOid> <C headRefOid>` succeeds,
+- `git fetch origin <P baseRefName> <P headRefOid> <C headRefOid>` succeeds,
   `git merge-base --is-ancestor <P headRefOid> <C headRefOid>` holds, and
-  `git merge-base --is-ancestor <P headRefOid> origin/<base>` does not (`P` was squashed, not
-  merged with its commits).
+  `git merge-base --is-ancestor <P headRefOid> origin/<P baseRefName>` does not (`P` was
+  squashed, not merged with its commits).
 
 `C`'s base is an **open** PR's head branch, other than the configured `baseBranch` or a
 long-lived branch: stop with "stacked on #P; land it first". Merging now would land `C` into the
-parent's branch.
+parent's branch. `C`'s base is a merged PR's head branch but the checks above fail (the parent
+was merged with its commits, or its branch moved after the merge): stop with "based on merged
+#P's branch; retarget it by hand". Merging now would land `C` on a dead branch.
 
 ## When
 
-- **Before merging.** Check this before step 1's `CONFLICTING` route. Restack only once step 2
+- **Before merging.** Check this before step 1's `CONFLICTING` route, and skip that route for a
+  stacked PR: its conflicts are the parent's commits, which the restack drops. Restack only once step 2
   has run up to the QA head check: no hard block or active `qa`, the QA gate satisfied, no live
   claim (`references/rules.md`), and every question step 2 asks (an inconsistent `skip-qa`, a
   `changes-requested` confirm) answered with a yes. A PR the skill would refuse is never
   rewritten. After the restack, wait for CI on the new head (at most `ci.maxWaitMinutes`), then
-  run the QA head check at the new head (`references/fsh-approval-carry.md`). The force-push
+  re-read **get-pr** (`headRefOid`, `mergeable`, `mergeStateStatus`, `labels`), apply step 1's
+  checks to it, and run the QA head check at the new head (`references/fsh-approval-carry.md`). The force-push
   dismisses existing approving reviews where branch protection dismisses stale ones; step 3
   submits a new one. When `C` itself lives in a fork, post the commands from "Restack one child"
   on it for its author and stop: don't merge it unrestacked.

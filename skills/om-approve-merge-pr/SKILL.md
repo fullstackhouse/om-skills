@@ -23,7 +23,7 @@ Given a single PR number, submit an approving review and then squash-merge it. O
 1. **Resolve the PR and sanity-check it.** Run tracker operation **get-pr** for `<number>`, requesting the fields `number`, `title`, `state`, `isDraft`, `mergeable`, `mergeStateStatus`, `reviewDecision`, `labels`, `headRefName`, `headRefOid`, `url`, `author`.
    - If `state != OPEN`, stop and report (already merged/closed).
    - If `isDraft == true`, stop and ask whether to mark ready first (**mark-pr-ready**). Don't merge a draft silently.
-   - **Stacked on another PR** (FSH, check first): stacked on a merged parent → restack once step 2's blocks pass; on an open PR's branch → stop. See `references/fsh-stacked-prs.md`.
+   - **Stacked on another PR** (FSH, check first): stacked on a merged parent → skip the `CONFLICTING` check below, restack once step 2's blocks pass, then re-read **get-pr** and apply step 1 again; on an open PR's branch → stop. See `references/fsh-stacked-prs.md`.
    - If `mergeable == "CONFLICTING"`, do not attempt the merge — report the conflict and offer to run `om-auto-fix-pr <number>` (it merges the latest base, resolves conflicts through its review-autofix loop, and hands back here to merge).
    - Note `title`, `url`, and `author.login` for the summary and any follow-up.
 
