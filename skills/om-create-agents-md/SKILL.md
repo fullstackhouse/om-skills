@@ -136,6 +136,9 @@ commit unless the user asks.
 - **Scope discipline.** Write only the target file (and, when agreed, the root
   Task Router row and the sibling instruction-file import). Do not edit code,
   `.ai/agentic.config.json`, `SDLC.md`, or any other process document.
+- **Instruction budget** (FSH). Every root-to-leaf `AGENTS.md` chain stays
+  within 32 KiB, Codex's default `project_doc_max_bytes`. Check it after every
+  change: `references/fsh-instruction-budget.md`.
 - Shared rules: `references/rules.md` — reporting style, emoji glossary,
   secrets hygiene. They always apply.
 

@@ -28,6 +28,8 @@ wc -l < "$f"
 
 When the template renames the required headings, substitute its list in check 1.
 
+Then check the chain budget (FSH fork): `references/fsh-instruction-budget.md`.
+
 ## Judgment checks
 
 1. **Section minimums** — `Always`, `Ask First`, `Never`, and

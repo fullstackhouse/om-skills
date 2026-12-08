@@ -489,6 +489,7 @@ PR_NUMBER=$(gh pr view --json number --jq .number)
 ```bash
 gh api -X PATCH repos/{owner}/{repo}/pulls/{prNumber} -f title="<title>"
 gh api -X PATCH repos/{owner}/{repo}/pulls/{prNumber} -F body=@<path>
+gh api -X PATCH repos/{owner}/{repo}/pulls/{prNumber} -f base="<branch>"   # retarget (stacked PR)
 ```
 `gh pr edit {prNumber} --title … --body-file …` does the same on `gh` >= 2.82.1. On older clients it exits non-zero with the Projects (classic) error and writes nothing (see Prerequisites) — which reads like a no-op, so script the REST form above.
 
