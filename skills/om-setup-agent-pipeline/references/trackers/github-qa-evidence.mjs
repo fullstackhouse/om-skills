@@ -19,7 +19,7 @@ import { parseArgs } from 'node:util'
 export const IMAGE_PATTERN = /\.(png|jpe?g|gif|webp)$/i
 const INDEX_NAMES = ['README.md', 'index.md']
 // The label may hold escaped brackets (`\]`), which altText writes for captions.
-const LINK_PATTERN = /(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)/g
+const LINK_PATTERN = /(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const TABLE_ROW = /^\s*\|.*\|\s*$/
 const TABLE_DIVIDER = /^\s*\|[\s:|-]+\|\s*$/
 const SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -241,7 +241,9 @@ export function pickIndexPath(dir, markdownPaths) {
   return dir === '.' ? 'README.md' : `${dir}/README.md`
 }
 
-export function planRebuild({ images, markdown, repoSlug, title }) {
+// `branchPaths`: every file on the branch. An index name taken by a file that is not evidence (a
+// README.md copied from the default branch) is never replaced: the section goes to EVIDENCE.md.
+export function planRebuild({ images, markdown, repoSlug, title, branchPaths = [] }) {
   const imageSet = new Set(images)
   const updated = new Map()
   for (const [mdPath, content] of markdown) {
@@ -258,7 +260,8 @@ export function planRebuild({ images, markdown, repoSlug, title }) {
     orphansByDir.set(dir, [...(orphansByDir.get(dir) ?? []), file])
   }
   for (const [dir, files] of orphansByDir) {
-    const indexPath = pickIndexPath(dir, [...current.keys()])
+    let indexPath = pickIndexPath(dir, [...current.keys()])
+    if (!current.has(indexPath) && branchPaths.includes(indexPath)) indexPath = dir === '.' ? 'EVIDENCE.md' : `${dir}/EVIDENCE.md`
     const base = current.get(indexPath) ?? `# ${title}\n`
     const next = appendImages(base, indexPath, [...files].sort((left, right) => left.localeCompare(right)))
     current.set(indexPath, next)
@@ -377,7 +380,8 @@ function pageUrl(repo, branch, filePath) {
 
 function evidenceFiles(repo, branch) {
   const branchFiles = treeBlobs(repo, branch)
-  if (isEvidencePage([...branchFiles.keys()])) return splitEvidence(repo, [...branchFiles])
+  const branchPaths = [...branchFiles.keys()]
+  if (isEvidencePage(branchPaths)) return { ...splitEvidence(repo, [...branchFiles]), branchPaths }
   const defaultBranch = api(`repos/${repo}`).default_branch
   // Unrelated histories make compare fail (404); any failure here only means "read the default tree".
   let comparison = null
@@ -391,7 +395,7 @@ function evidenceFiles(repo, branch) {
   const addedPaths = comparison?.files ? new Set(comparison.files.filter((file) => file.status !== 'removed').map((file) => file.filename)) : null
   const defaultPaths = addedPaths ? new Set() : new Set(treeBlobs(repo, defaultBranch).keys())
   const selected = new Set(selectEvidencePaths({ branchPaths: [...branchFiles.keys()], addedPaths, defaultPaths }))
-  return splitEvidence(repo, [...branchFiles].filter(([filePath]) => selected.has(filePath)))
+  return { ...splitEvidence(repo, [...branchFiles].filter(([filePath]) => selected.has(filePath))), branchPaths }
 }
 
 function splitEvidence(repo, changed) {
@@ -428,7 +432,7 @@ function publish(repo, options, imagePaths) {
     : {}
   const images = imagePaths.map((imagePath) => {
     const file = path.basename(imagePath)
-    return { file, caption: captions[file] ?? captionFromFilename(file), sha: createBlob(repo, fs.readFileSync(imagePath)) }
+    return { file, caption: String(captions[file] ?? captionFromFilename(file)).replace(/\s+/g, ' ').trim(), sha: createBlob(repo, fs.readFileSync(imagePath)) }
   })
   const intro = options['intro-file'] ? fs.readFileSync(options['intro-file'], 'utf8') : ''
   const label = options.pr ? `PR #${options.pr}` : options.slug
@@ -437,6 +441,7 @@ function publish(repo, options, imagePaths) {
     const branch = pageBranch(repo, named)
     const parent = branchHead(repo, branch)
     const existing = parent ? treeBlobs(repo, parent) : new Map()
+    if (!isEvidencePage([...existing.keys()])) throw new Error(`${branch} changed under this run and is no longer an evidence page`)
     let commit
     let placed
     if (!parent || options.replace) {
@@ -486,12 +491,12 @@ function rebuild(repo, options) {
   if (!branch.startsWith('qa-evidence-')) throw new Error(`rebuild only rewrites qa-evidence-* branches, not ${branch}`)
   const parent = branchHead(repo, branch)
   if (!parent) throw new Error(`branch ${branch} not found`)
-  const { images, markdown } = evidenceFiles(repo, branch)
+  const { images, markdown, branchPaths } = evidenceFiles(repo, branch)
   if (!images.length) {
     console.log(`${branch}: no screenshots, nothing to rebuild`)
     return
   }
-  const updated = planRebuild({ images, markdown, repoSlug: repo, title: options.title ?? `${branch} screenshots` })
+  const updated = planRebuild({ images, markdown, branchPaths, repoSlug: repo, title: options.title ?? `${branch} screenshots` })
   if (!updated.size) {
     console.log(`${branch}: already embeds every screenshot`)
     return

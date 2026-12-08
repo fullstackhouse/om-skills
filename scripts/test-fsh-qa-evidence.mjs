@@ -224,7 +224,8 @@ if (args[0] === 'pr' && args[1] === 'comment') {
     if (s.refs[name]) fail('gh: Reference already exists (HTTP 422)')
     s.refs[name] = body.sha; out({})
   } else if ((m = rest.match(/^\\/git\\/refs\\/heads\\/(.+)$/)) && method === 'PATCH') {
-    if (!body.force && !s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('gh: Update is not a fast forward (HTTP 422)')
+    if (body.force !== false) fail('force must be false')
+    if (!s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('gh: Update is not a fast forward (HTTP 422)')
     s.refs[m[1]] = body.sha; out({})
   } else if (rest.startsWith('/compare/')) fail('gh: No common ancestor between main and the branch (HTTP 404)')
   else fail('unhandled ' + method + ' ' + endpoint)
@@ -441,6 +442,34 @@ test('rebuild only rewrites evidence branches; check --pr finds an older evidenc
     const check = box.run('check', '--pr', '9')
     assert.equal(check.status, 1)
     assert.match(check.stderr, /rebuild --branch qa-evidence-pr-9\n/, 'the hint names the older branch')
+  } finally {
+    box.done()
+  }
+})
+
+test('a race on an existing page retries the fast-forward on the new head', () => {
+  const box = sandbox()
+  try {
+    assert.equal(box.run('publish', '--pr', '6', '01-login.png').status, 0)
+    const state = box.read()
+    state.race = true
+    writeFileSync(join(box.dir, 'state.json'), JSON.stringify(state))
+    const result = box.run('publish', '--pr', '6', '02-locked.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.ok(box.tree('qa-evidence-pr-6')['round-2/02-locked.png'] && box.tree('qa-evidence-pr-6')['other.png'], 'the retry lands on top of the winner')
+  } finally {
+    box.done()
+  }
+})
+
+test('rebuild never replaces a README.md that is not evidence; links with titles count; captions stay on one line', () => {
+  const plan = planRebuild({ images: ['shot.png'], markdown: new Map(), branchPaths: ['README.md', 'src/app.js', 'shot.png'], repoSlug: 'owner/app', title: 't' })
+  assert.deepEqual([...plan.keys()], ['EVIDENCE.md'])
+  assert.deepEqual(findUnembedded({ images: ['a.png'], markdown: new Map([['README.md', '![a](./a.png "A")']]), repoSlug: 'owner/app' }), [])
+  const box = sandbox()
+  try {
+    assert.equal(box.run('publish', '--pr', '2', '--captions', '{"01-login.png": "two\\nlines"}', '01-login.png').status, 0)
+    assert.match(box.text('qa-evidence-pr-2', 'README.md'), /\n## two lines\n/)
   } finally {
     box.done()
   }
