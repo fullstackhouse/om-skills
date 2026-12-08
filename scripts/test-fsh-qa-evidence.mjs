@@ -403,6 +403,49 @@ test('a run that loses a race to another writer re-reads the page and appends it
   }
 })
 
+test('captions come inline or from a file; bracketed captions still pass check', () => {
+  const box = sandbox()
+  try {
+    writeFileSync(join(box.dir, 'captions.json'), JSON.stringify({ '02-locked.png': 'Locked [after 3 tries]' }))
+    assert.equal(box.run('publish', '--pr', '8', '--captions', '{"01-login.png": "Signed in"}', '01-login.png').status, 0)
+    const second = box.run('publish', '--pr', '8', '--captions', 'captions.json', '02-locked.png')
+    assert.equal(second.status, 0, second.stderr)
+    const page = box.text('qa-evidence-pr-8', 'README.md')
+    assert.match(page, /!\[Signed in\]\(\.\/01-login\.png\)/)
+    assert.match(page, /!\[Locked \\\[after 3 tries\\\]\]\(\.\/round-2\/02-locked\.png\)/)
+    const check = box.run('check', '--pr', '8')
+    assert.equal(check.status, 0, check.stderr)
+  } finally {
+    box.done()
+  }
+})
+
+test('links into the repo are decoded like relative ones', () => {
+  assert.equal(resolveLinkTarget('https://github.com/owner/app/blob/b/round-2/a%20b.png', 'README.md', 'owner/app'), 'round-2/a b.png')
+  assert.equal(resolveLinkTarget('https://raw.githubusercontent.com/owner/app/abc/a%20b.png', 'README.md', 'owner/app'), 'a b.png')
+})
+
+test('rebuild only rewrites evidence branches; check --pr finds an older evidence branch', () => {
+  const box = sandbox()
+  try {
+    const state = box.read()
+    state.trees.t1 = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==', 'pr-9/a.png': 'eA==' }
+    state.commits.c1 = { tree: 't1', parents: ['c0'] }
+    state.refs['qa-evidence-pr-9'] = 'c1'
+    state.refs['feature/x'] = 'c1'
+    writeFileSync(join(box.dir, 'state.json'), JSON.stringify(state))
+    const refused = box.run('rebuild', '--branch', 'feature/x')
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /rebuild only rewrites qa-evidence-\* branches/)
+    assert.equal(box.read().refs['feature/x'], 'c1', "a change's own branch is never rewritten")
+    const check = box.run('check', '--pr', '9')
+    assert.equal(check.status, 1)
+    assert.match(check.stderr, /rebuild --branch qa-evidence-pr-9\n/, 'the hint names the older branch')
+  } finally {
+    box.done()
+  }
+})
+
 test('--branch rejects names that would escape the ref path', () => {
   const box = sandbox()
   try {
@@ -425,7 +468,7 @@ test('the GitHub descriptors run the helper and the installers ship it', () => {
     assert.doesNotMatch(section, /raw\.githubusercontent\.com\/\$\{OWNER_REPO\}|inline rendering is unavailable/, `${path}: the private-repo fallback is gone`)
   }
   assert.equal(realpathSync(join(root, '.ai/trackers/github-qa-evidence.mjs')), realpathSync(SCRIPT), "this repo's own descriptor runs the shipped helper")
-  assert.match(read('skills/om-setup-agent-pipeline/SKILL.md'), /`\.ai\/trackers\/<tracker>\.md`, and its `<tracker>-\*\.mjs` helpers/, 'setup installs the helper with the descriptor')
+  assert.match(read('skills/om-setup-agent-pipeline/SKILL.md'), /shipped `<tracker>\.md` and `<tracker>-\*\.mjs` helpers \(a companion's too\) from this skill's `references\/trackers\/` to `\.ai\/trackers\/`/, 'setup installs the helper with the descriptor')
   assert.match(read('skills/om-apply-upgrade-notes/SKILL.md'), /\*\*Helper scripts\*\* shipped beside a descriptor/, 'upgrades install the helper')
   assert.match(read('UPGRADE_NOTES.md'), /\| `\.ai\/trackers\/github-qa-evidence\.mjs`/, 'UPGRADE_NOTES lists the helper as an installed artifact')
   assert.doesNotMatch(readFileSync(SCRIPT, 'utf8'), /\byarn\b|\bnpm (run|exec)\b|from ['"](?!node:|\.)/, 'the helper runs with node alone')

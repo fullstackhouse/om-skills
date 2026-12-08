@@ -18,7 +18,8 @@ import { parseArgs } from 'node:util'
 
 export const IMAGE_PATTERN = /\.(png|jpe?g|gif|webp)$/i
 const INDEX_NAMES = ['README.md', 'index.md']
-const LINK_PATTERN = /(!?)\[([^\]]*)\]\(([^)\s]+)\)/g
+// The label may hold escaped brackets (`\]`), which altText writes for captions.
+const LINK_PATTERN = /(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)/g
 const TABLE_ROW = /^\s*\|.*\|\s*$/
 const TABLE_DIVIDER = /^\s*\|[\s:|-]+\|\s*$/
 const SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
@@ -105,14 +106,13 @@ export function resolveLinkTarget(target, indexPath, repoSlug) {
   let cleaned = target.split('#')[0].split('?')[0]
   const blob = repoSlug ? cleaned.match(new RegExp(`^https://github\\.com/${escapeRegExp(repoSlug)}/(?:blob|raw)/[^/]+/(.+)$`)) : null
   const raw = repoSlug ? cleaned.match(new RegExp(`^https://raw\\.githubusercontent\\.com/${escapeRegExp(repoSlug)}/[^/]+/(.+)$`)) : null
-  if (blob) return blob[1]
-  if (raw) return raw[1]
-  if (/^[a-z]+:/i.test(cleaned) || cleaned.startsWith('/')) return null
+  if (!blob && !raw && (/^[a-z]+:/i.test(cleaned) || cleaned.startsWith('/'))) return null
   try {
-    cleaned = decodeURIComponent(cleaned)
+    cleaned = decodeURIComponent(blob?.[1] ?? raw?.[1] ?? cleaned)
   } catch {
     return null
   }
+  if (blob || raw) return cleaned
   return path.posix.normalize(path.posix.join(path.posix.dirname(indexPath), cleaned))
 }
 
@@ -289,7 +289,7 @@ export function selectEvidencePaths({ branchPaths, addedPaths, defaultPaths }) {
 
 const USAGE = `Usage (run from the repository root):
   node .ai/trackers/github-qa-evidence.mjs publish (--pr <n> | --slug <slug>) [--title <t>] [--intro-file <md>]
-       [--captions <json>] [--comment-file <md>] [--replace] <image...>
+       [--captions <json file or inline JSON>] [--comment-file <md>] [--replace] <image...>
     Writes the images and an embedding README.md to the history-free branch qa-evidence-pr-<n>
     (or qa-evidence-<slug>). An existing page gains a dated round section; --replace starts it
     over. With --pr and --comment-file, comments the body plus a link to the page on the PR.
@@ -423,7 +423,9 @@ function publish(repo, options, imagePaths) {
   const names = imagePaths.map((imagePath) => path.basename(imagePath))
   const duplicate = names.find((name, index) => names.indexOf(name) !== index)
   if (duplicate) throw new Error(`two images share the file name ${duplicate}`)
-  const captions = options.captions ? JSON.parse(fs.readFileSync(options.captions, 'utf8')) : {}
+  const captions = options.captions
+    ? JSON.parse(options.captions.trim().startsWith('{') ? options.captions : fs.readFileSync(options.captions, 'utf8'))
+    : {}
   const images = imagePaths.map((imagePath) => {
     const file = path.basename(imagePath)
     return { file, caption: captions[file] ?? captionFromFilename(file), sha: createBlob(repo, fs.readFileSync(imagePath)) }
@@ -434,7 +436,7 @@ function publish(repo, options, imagePaths) {
   const { branch, commit, placed } = withRetry(() => {
     const branch = pageBranch(repo, named)
     const parent = branchHead(repo, branch)
-    const existing = parent ? treeBlobs(repo, branch) : new Map()
+    const existing = parent ? treeBlobs(repo, parent) : new Map()
     let commit
     let placed
     if (!parent || options.replace) {
@@ -480,6 +482,8 @@ function resolveBranch(repo, options, { legacy = false } = {}) {
 
 function rebuild(repo, options) {
   const branch = resolveBranch(repo, options, { legacy: true })
+  // Rebuild commits onto the branch: never let it touch a change's own branch.
+  if (!branch.startsWith('qa-evidence-')) throw new Error(`rebuild only rewrites qa-evidence-* branches, not ${branch}`)
   const parent = branchHead(repo, branch)
   if (!parent) throw new Error(`branch ${branch} not found`)
   const { images, markdown } = evidenceFiles(repo, branch)
@@ -503,7 +507,9 @@ function rebuild(repo, options) {
 }
 
 function check(repo, options) {
-  const branch = resolveBranch(repo, options)
+  let branch = resolveBranch(repo, options)
+  // No page yet beside an older evidence branch: check that one, so the rebuild hint names it.
+  if (!options.branch && !branchHead(repo, branch) && branchHead(repo, evidenceBranchName(options))) branch = evidenceBranchName(options)
   if (!branchHead(repo, branch)) throw new Error(`branch ${branch} not found`)
   const { images, markdown } = evidenceFiles(repo, branch)
   const missing = findUnembedded({ images, markdown, repoSlug: repo })
