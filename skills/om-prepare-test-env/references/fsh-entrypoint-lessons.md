@@ -56,9 +56,10 @@ kill -s TERM -- "-$OWNER_PID" 2>/dev/null || true
 kill -s KILL -- "-$OWNER_PID" 2>/dev/null || true
 ```
 
-If the owner is already gone, stop only the listener on the descriptor's recorded app port
-(`lsof -t -iTCP:"$PORT" -sTCP:LISTEN`), and only when its command line matches the recorded
-launch command. Never kill by process name.
+A group outlives its leader, so signal it even when the owner itself is gone. Only when no
+process is left in the group (`kill -s 0 -- "-$OWNER_PID"` fails) but the descriptor's recorded
+app port still has a listener (`lsof -t -iTCP:"$PORT" -sTCP:LISTEN`), stop that listener, and
+only when its command line matches the recorded launch command. Never kill by process name.
 
 ## Before/after QA on one worktree
 
@@ -79,7 +80,9 @@ byte-identical "before" and "after" screenshots and a `startedAt` that never mov
 - If the bootstrap lock **is** the `test-env.lock` directory, the `trap` that releases it also
   deletes the PID files teardown needs. This replaces the contract's `mkdir` lock: keep the
   directory (`mkdir -p`) and make the lock its `owner.json`, created atomically with
-  `set -C; printf … > "$LOCK_DIR/owner.json"` (PowerShell: `[IO.File]::Open($path, 'CreateNew')`).
+  `( set -C; printf … > "$LOCK_DIR/owner.json" )` (PowerShell:
+  `[IO.File]::Open($path, 'CreateNew')`). Keep the subshell: a bare `set -C` stays on, and the
+  script's later `>` writes to existing files (the descriptor, a PID file) then fail.
   Stale takeover works on that file as before (owner PID dead → remove it, retake), and so does
   holding it for the environment's lifetime. Release removes only `owner.json`; the owner's PID
   file stays beside it for teardown.

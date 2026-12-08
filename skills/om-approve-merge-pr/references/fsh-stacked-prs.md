@@ -10,27 +10,38 @@ own commits instead.
 
 ## Is it stacked?
 
-`C` is stacked on a merged parent `P` only when all of these hold:
+`C` is stacked on a merged parent `P` when all of these hold:
 
-- `P` is a merged PR whose head branch is `C`'s base, or that `C` names ("Stacked on #P" in its
-  body): find it with **list-prs** (merged, head = `C`'s base) or **get-pr** for the named number;
-- `C`'s base is not the configured `baseBranch` and not a long-lived branch (protected, or a
-  release or integration branch other PRs also target);
-- `P`'s base differs from `P`'s head branch, and that head branch was deleted or still points at
-  `P`'s final head (`headRefOid`): nothing landed on it after the merge;
-- `git fetch origin <P headRefOid> <C headRefOid>` succeeds and
-  `git merge-base --is-ancestor <P headRefOid> <C headRefOid>` holds.
+- `P` is a merged PR found one of two ways:
+  - `C`'s base is `P`'s head branch (**list-prs**, merged, head = `C`'s base). That base must not
+    be the configured `baseBranch` or a long-lived branch (protected, or a release or integration
+    branch other PRs also target).
+  - `C`'s base is `P`'s base, because the host retargeted `C` when `P`'s branch was deleted, and
+    `C` names `P` ("Stacked on #P" in its body: **get-pr** that number) or `P` is among the PRs
+    recently merged into that base (**list-prs**, merged, base = `C`'s base) whose head passes the
+    ancestor check below.
+- `P`'s head branch was deleted or still points at `P`'s final head (`headRefOid`): nothing
+  landed on it after the merge.
+- `git fetch origin <P headRefOid> <C headRefOid>` succeeds,
+  `git merge-base --is-ancestor <P headRefOid> <C headRefOid>` holds, and
+  `git merge-base --is-ancestor <P headRefOid> origin/<base>` does not (`P` was squashed, not
+  merged with its commits).
 
-`C`'s base is an **open** PR's branch: stop with "stacked on #P; land it first". Merging now
-would land `C` into the parent's branch.
+`C`'s base is an **open** PR's head branch, other than the configured `baseBranch` or a
+long-lived branch: stop with "stacked on #P; land it first". Merging now would land `C` into the
+parent's branch.
 
 ## When
 
 - **Before merging.** Check this before step 1's `CONFLICTING` route. Restack only once step 2
-  passes up to the QA head check: no hard block or active `qa`, the QA gate satisfied, no live
-  claim (`references/rules.md`). A PR the skill would refuse is never rewritten. After the
-  restack, wait for CI on the new head (at most `ci.maxWaitMinutes`), then run the QA head
-  check at the new head (`references/fsh-approval-carry.md`).
+  has run up to the QA head check: no hard block or active `qa`, the QA gate satisfied, no live
+  claim (`references/rules.md`), and every question step 2 asks (an inconsistent `skip-qa`, a
+  `changes-requested` confirm) answered with a yes. A PR the skill would refuse is never
+  rewritten. After the restack, wait for CI on the new head (at most `ci.maxWaitMinutes`), then
+  run the QA head check at the new head (`references/fsh-approval-carry.md`). The force-push
+  dismisses existing approving reviews where branch protection dismisses stale ones; step 3
+  submits a new one. When `C` itself lives in a fork, post the commands from "Restack one child"
+  on it for its author and stop: don't merge it unrestacked.
 - **After merging.** Before calling **merge-pr**, list the open PRs whose base is this PR's head
   branch (**list-prs**, open, base = `headRefName`): once the branch is deleted, GitHub retargets
   them to this PR's base and that query finds nothing. Once the merge has landed, restack each of
@@ -44,15 +55,17 @@ would land `C` into the parent's branch.
    `C` for `headRefName`, `headRefOid`, `baseRefName` and whether its head branch lives in this
    repository. A head in a fork: post the commands below on `C` for its author and skip it.
 2. In a temporary worktree at `C`'s head (`git worktree add --detach <tmp dir> <C headRefOid>`,
-   removed when done), run `git fetch origin <base>`, then
+   removed when done; fetch both heads first, as in "Is it stacked?"), run
+   `git fetch origin <base>`, then
    `git rebase --onto origin/<base> <P headRefOid>`. It replays only the commits after the
    parent's final head.
-3. On a conflict, run `git rebase --abort`, report the files and stop. Don't resolve it here:
-   hand the PR to `om-auto-fix-pr`.
+3. On a conflict, run `git rebase --abort` and leave `C` untouched. Don't resolve it here: hand
+   it to `om-auto-fix-pr`. Before merging, that ends this run. After merging, report `C` with the
+   conflicting files and go on with the next child, the follow-up and the report.
 4. Verify with `git range-diff <P headRefOid>..<C headRefOid> origin/<base>..HEAD`. Every child
    commit must pair up: `=`, or `!` only where `<base>` changed the same lines after the parent
-   merged. An unpaired commit or an unexplained difference: stop as in 3.
-5. If `C`'s base is still `P`'s branch, retarget it to `<base>` with **update-pr** (new base).
+   merged. An unpaired commit or an unexplained difference: handle it as a conflict in 3.
+5. If `C`'s base is still `P`'s branch (not already retargeted by the host), retarget it to `<base>` with **update-pr** (new base).
    A descriptor whose **update-pr** cannot change the base: report the retarget as a manual step.
 6. Push with a lease on the head you read in 1:
    `git push --force-with-lease=refs/heads/<headRefName>:<C headRefOid> origin HEAD:refs/heads/<headRefName>`.

@@ -23,7 +23,7 @@ draft standing in for the target file:
 # agents_chain_max <target AGENTS.md, repo-relative> <draft file>
 agents_chain_max() {
   target_dir=$(dirname "$1")
-  { printf '%s\n' "$1"; git -c core.quotePath=false ls-files -co --exclude-standard | grep -E '(^|/)AGENTS\.md$'; } | sort -u |
+  { printf '%s\n' "$1"; git -c core.quotePath=false ls-files -co --exclude-standard | grep -E '(^|/)AGENTS(\.override)?\.md$' | sed 's/\.override\.md$/.md/'; } | sort -u |
   while IFS= read -r leaf; do
     dir=$(dirname "$leaf")
     if [ "$target_dir" != . ]; then
@@ -32,6 +32,7 @@ agents_chain_max() {
     total=0
     while :; do
       if [ "$dir" = . ]; then file=AGENTS.md; else file="$dir/AGENTS.md"; fi
+      [ -f "${file%.md}.override.md" ] && [ "$file" != "$1" ] && file="${file%.md}.override.md"
       if [ "$file" = "$1" ]; then total=$((total + $(wc -c < "$2")))
       elif [ -f "$file" ]; then total=$((total + $(wc -c < "$file"))); fi
       [ "$dir" = . ] && break

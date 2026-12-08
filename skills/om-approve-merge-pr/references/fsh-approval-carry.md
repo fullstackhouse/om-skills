@@ -6,15 +6,15 @@ branch, a restack, a conflict fix. The user's approval to merge this PR (the req
 started this run, or their reply approving the merge) already covers that work, so don't ask
 again for it. Ask only when the diff shows the PR's own behaviour changed.
 
-## When the head moved since the QA head or the approval
+## When the head moved past the QA head
 
-1. **Pick the old head:** the `QA head:` sha when there is one, else the head the approval was
-   given for. Run `git fetch origin <base> <old head> <new head>`. When the old head cannot be
+1. **The old head** is the `QA head:` sha. Run `git fetch origin <base> <old head> <new head>`. When the old head cannot be
    fetched, the range cannot be established: ask, as the QA head check says.
 2. **Compare the PR's own commits at both heads**, without what the base brought in:
    `git range-diff origin/<base> <old head> <new head>`. For a restack
    (`references/fsh-stacked-prs.md`), start the old range at the merged parent's head:
-   `git range-diff <parent head>..<old head> origin/<base>..<new head>`. For merges of the base
+   `git range-diff <parent head>..<old head> origin/<base>..<new head>` (fetch `<parent head>`
+   too). For merges of the base
    into the branch, also read
    `git log --first-parent --merges --remerge-diff --format=%H <old head>..<new head>`, which
    shows how each merge in the range resolved its conflicts (git 2.36 or later). Judge from these
@@ -27,10 +27,11 @@ again for it. Ask only when the diff shows the PR's own behaviour changed.
 Landing work, measured from the old head of step 1: commits that pair up as `=`; `!` pairs
 whose differences come from the base (an import the base renamed, lines the base moved); dropped
 commits whose content the base already holds (a squash-merged parent's); merges of the base whose
-conflict resolutions keep one side, or combine both mechanically (adjacent edits, renames,
-imports). Everything else is new behaviour: any commit in the new range without such a partner,
-however early it was pushed, and any resolution that writes new logic to reconcile the two
-sides.
+conflict resolutions keep both sides' changes, combined mechanically (adjacent edits, renames,
+imports, formatting). Everything else is new behaviour: any commit in the new range without such
+a partner, however early it was pushed; any resolution that writes new logic to reconcile the two
+sides; and any resolution that keeps one side and drops the other's change, unless the dropped
+change survives elsewhere in the result or is only formatting.
 
 ## Still stop
 

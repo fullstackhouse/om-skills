@@ -228,11 +228,14 @@ for (const [doc, text] of [
 assert.match(stackedDoc, /Write no `QA head:` line/, "a restack must not write a QA head");
 assert.ok(approveSkill.indexOf("**Stacked on another PR**") < approveSkill.indexOf('`mergeable == "CONFLICTING"`'),
   "om-approve-merge-pr: the stacked check runs before the CONFLICTING route, which would merge the base");
-assert.match(stackedDoc, /Restack only once step 2\s+passes/, "a PR the skill would refuse is never rewritten");
+assert.match(stackedDoc, /Restack only once step 2\s+has run up to the QA head check/, "a PR the skill would refuse is never rewritten");
+assert.match(stackedDoc, /`C`'s base is `P`'s base, because the host retargeted `C`/, "a child the host retargeted after the parent's branch was deleted is still stacked");
+assert.match(stackedDoc, /open\*\* PR's head branch, other than the configured `baseBranch` or a\s+long-lived branch/, "an open promotion PR on the base branch does not block every PR");
 assert.match(stackedDoc, /Before calling \*\*merge-pr\*\*, list the open PRs/, "children are listed before GitHub retargets them");
 assert.match(stackedDoc, /Skip a child that carries `qa-failed`, `do-not-merge`, `blocked`, an active\s+`qa`, `in-progress`/, "children under a hold or claim are not rewritten");
-assert.match(stackedDoc, /not the configured `baseBranch` and not a long-lived branch/, "a long-lived base is not a stacked parent");
+assert.match(stackedDoc, /must not\s+be the configured `baseBranch` or a long-lived branch/, "a long-lived base is not a stacked parent");
 assert.match(carryDoc, /measured from the old head of step 1/, "new behaviour is measured from the QA head, not the approval time");
+assert.match(carryDoc, /any resolution that keeps one side and drops the other's change/, "a keep-one-side resolution can drop behaviour, so it is not landing work");
 assert.match(carryDoc, /Write no `QA head:` line/, "a carried approval must not write a QA head");
 assert.match(carryDoc, /`qa-failed`, `do-not-merge`,\s+`blocked`, an active `qa`/, "the hard holds still apply at the new head");
 for (const path of ["skills/om-setup-agent-pipeline/references/trackers/github.md", ".ai/trackers/github.md"]) {
@@ -316,6 +319,8 @@ assert.match(read("skills/om-prepare-test-env/SKILL.md"), /\*\*FSH lessons\*\* â
 assert.match(read("skills/om-prepare-test-env/references/entrypoint-contract.md"), /references\/fsh-entrypoint-lessons\.md/,
   "entrypoint-contract.md: points at the lessons");
 const lessons = read("skills/om-prepare-test-env/references/fsh-entrypoint-lessons.md");
+assert.ok(lessons.includes('`( set -C; printf â€¦ > "$LOCK_DIR/owner.json" )`'), "fsh-entrypoint-lessons.md: noclobber stays inside a subshell, or later writes to existing files fail");
+assert.match(lessons, /A group outlives its leader, so signal it even when the owner itself is gone/, "fsh-entrypoint-lessons.md: teardown signals the group before falling back to the port listener");
 for (const text of ["--force-rebuild", "builtCommit", "$LOCK_DIR/owner.json", "git check-ignore", "executablePath",
   "waiting for container ports to be bound to the host", "networkidle", "use managed"]) {
   assert.ok(lessons.includes(text), `fsh-entrypoint-lessons.md: missing ${text}`);
@@ -368,6 +373,9 @@ assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
     assert.equal(chain("pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "the draft replaces the target; a sibling with a shared prefix is not in its chains");
     assert.equal(chain("AGENTS.md"), "1069 pkg/ab/AGENTS.md", "the root draft is measured against every chain");
     assert.equal(chain("pkg/new/AGENTS.md"), "170 pkg/new/AGENTS.md", "a new file's chain is its ancestors plus the draft");
+    put("pkg/ab/AGENTS.override.md", 9); put("pkg/c/AGENTS.override.md", 3000);
+    assert.equal(chain("AGENTS.md"), "3070 pkg/c/AGENTS.md", "AGENTS.override.md stands in for AGENTS.md, also in a directory with only an override");
+    assert.equal(chain("pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "an override elsewhere leaves the target's chains alone");
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
