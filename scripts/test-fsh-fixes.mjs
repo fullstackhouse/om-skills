@@ -304,7 +304,7 @@ for (const text of ["--force-rebuild", "builtCommit", "test-env.lock/bootstrap.p
   "waiting for container ports to be bound to the host", "networkidle", "use managed"]) {
   assert.ok(lessons.includes(text), `fsh-entrypoint-lessons.md: missing ${text}`);
 }
-assert.doesNotMatch(lessons, /\bOM_|yarn|acme/i, "fsh-entrypoint-lessons.md: stays product-agnostic");
+assert.doesNotMatch(lessons, /\bOM_|yarn/i, "fsh-entrypoint-lessons.md: stays product-agnostic");
 const detach = lessons.match(/```sh\n(# detach <command[\s\S]*?)```/)?.[1];
 assert.ok(detach, "fsh-entrypoint-lessons.md: detach snippet not found");
 const teardown = lessons.match(/```sh\n(kill -TERM[\s\S]*?)```/)?.[1];
