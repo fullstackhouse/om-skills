@@ -15,7 +15,9 @@ import {
   embedImageLinks,
   evidenceBranchName,
   findUnembedded,
+  altText,
   isEvidencePage,
+  linkPath,
   nextRoundDir,
   planRebuild,
   renderComment,
@@ -196,11 +198,11 @@ if (args[0] === 'pr' && args[1] === 'comment') {
   const body = args.includes('--input') ? JSON.parse(input()) : undefined
   let m
   if (rest === '' && method === 'GET') out({ default_branch: 'main', private: s.private })
-  else if ((m = rest.match(/^\\/git\\/ref\\/heads\\/(.+)$/)) && method === 'GET') s.refs[m[1]] ? out({ object: { sha: s.refs[m[1]] } }) : fail('Not Found')
+  else if ((m = rest.match(/^\\/git\\/ref\\/heads\\/(.+)$/)) && method === 'GET') s.refs[m[1]] ? out({ object: { sha: s.refs[m[1]] } }) : fail('gh: Not Found (HTTP 404)')
   else if ((m = rest.match(/^\\/git\\/trees\\/(.+)$/)) && method === 'GET') {
     const commit = s.commits[s.refs[m[1]] ?? m[1]]
     const tree = s.trees[commit ? commit.tree : m[1]]
-    tree ? out({ truncated: false, tree: Object.entries(tree).map(([path, sha]) => ({ path, sha, type: 'blob' })) }) : fail('Not Found')
+    tree ? out({ truncated: (s.truncated || []).includes(m[1]), tree: Object.entries(tree).map(([path, sha]) => ({ path, sha, type: 'blob' })) }) : fail('gh: Not Found (HTTP 404)')
   } else if ((m = rest.match(/^\\/git\\/blobs\\/(.+)$/)) && method === 'GET') out({ content: s.blobs[m[1]], encoding: 'base64' })
   else if (rest === '/git/blobs' && method === 'POST') { const sha = id(body.content); s.blobs[sha] = body.content; out({ sha }) }
   else if (rest === '/git/trees' && method === 'POST') {
@@ -209,14 +211,22 @@ if (args[0] === 'pr' && args[1] === 'comment') {
     const sha = id(tree); s.trees[sha] = tree; out({ sha })
   } else if (rest === '/git/commits' && method === 'POST') { const sha = id(body); s.commits[sha] = body; out({ sha }) }
   else if ((m = rest.match(/^\\/git\\/commits\\/(.+)$/)) && method === 'GET') out({ tree: { sha: s.commits[m[1]].tree } })
-  else if (rest === '/git/refs' && method === 'POST') {
+  else if (s.race && rest.startsWith('/git/refs') && method !== 'GET') {
+    // Another run wins the race: it lands its own page first, and this write is rejected.
+    s.race = false
+    const name = rest === '/git/refs' ? body.ref.replace('refs/heads/', '') : rest.replace('/git/refs/heads/', '')
+    s.blobs.br = Buffer.from('# other run\\n').toString('base64'); s.blobs.bo = 'eA=='
+    const tree = { 'README.md': 'br', 'other.png': 'bo' }
+    s.trees.tr = tree; s.commits.cr = { tree: 'tr', parents: s.refs[name] ? [s.refs[name]] : [] }; s.refs[name] = 'cr'
+    fail('gh: Reference update failed (HTTP 422)')
+  } else if (rest === '/git/refs' && method === 'POST') {
     const name = body.ref.replace('refs/heads/', '')
-    if (s.refs[name]) fail('Reference already exists')
+    if (s.refs[name]) fail('gh: Reference already exists (HTTP 422)')
     s.refs[name] = body.sha; out({})
   } else if ((m = rest.match(/^\\/git\\/refs\\/heads\\/(.+)$/)) && method === 'PATCH') {
-    if (!body.force && !s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('Update is not a fast forward')
+    if (!body.force && !s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('gh: Update is not a fast forward (HTTP 422)')
     s.refs[m[1]] = body.sha; out({})
-  } else if (rest.startsWith('/compare/')) fail('No common ancestor')
+  } else if (rest.startsWith('/compare/')) fail('gh: No common ancestor between main and the branch (HTTP 404)')
   else fail('unhandled ' + method + ' ' + endpoint)
 } else fail('unhandled ' + args.join(' '))
 `
@@ -231,7 +241,7 @@ function sandbox({ isPrivate = true } = {}) {
     repo: REPO, private: isPrivate, calls: [], comments: [], blobs: {},
     trees: { t0: mainTree }, commits: { c0: { tree: 't0', parents: [] } }, refs: { main: 'c0' },
   }))
-  for (const name of ['01-login.png', '02-locked.png']) writeFileSync(join(dir, name), `png ${name}`)
+  for (const name of ['01-login.png', '02-locked.png', 'Screenshot 1 at 10.15 (2).png']) writeFileSync(join(dir, name), `png ${name}`)
   writeFileSync(join(dir, 'comment.md'), '🤖 `om-auto-qa-pr` — evidence\n\nQA passed.\n')
   const run = (...args) => spawnSync(process.execPath, [SCRIPT, '--repo', REPO, ...args], {
     cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_GH_STATE: state },
@@ -339,12 +349,79 @@ test('a slug publishes a page for no PR, and bad input never reaches gh', () => 
   }
 })
 
+test('file names with spaces and parentheses render: link targets are encoded, alt text escaped', () => {
+  assert.equal(linkPath('round-2/Screenshot 1 at 10.15 (2).png'), 'round-2/Screenshot%201%20at%2010.15%20%282%29.png')
+  assert.equal(altText('a [b] c'), 'a \\[b\\] c')
+  const box = sandbox({ isPrivate: false })
+  try {
+    const result = box.run('publish', '--pr', '5', '--comment-file', 'comment.md', 'Screenshot 1 at 10.15 (2).png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(box.text('qa-evidence-pr-5', 'README.md'), /\]\(\.\/Screenshot%201%20at%2010\.15%20%282%29\.png\)\n$/)
+    assert.match(box.read().comments[0].body, /\/Screenshot%201%20at%2010\.15%20%282%29\.png\)/, 'the raw URL is encoded too')
+    assert.equal(box.run('publish', '--pr', '5', 'Screenshot 1 at 10.15 (2).png').status, 0)
+    assert.match(box.text('qa-evidence-pr-5', 'README.md'), /\(\.\/round-2\/Screenshot%201%20at%2010\.15%20%282%29\.png\)\n$/)
+    const check = box.run('check', '--pr', '5')
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /ok \(2 screenshots embedded\)/)
+  } finally {
+    box.done()
+  }
+})
+
+test('a legacy branch too large to list is not a page; a page check never reads the default branch', () => {
+  const box = sandbox()
+  try {
+    const state = box.read()
+    state.trees.t1 = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==' }
+    state.commits.c1 = { tree: 't1', parents: ['c0'] }
+    state.refs['qa-evidence-pr-4'] = 'c1'
+    state.truncated = ['qa-evidence-pr-4', 'main']
+    writeFileSync(join(box.dir, 'state.json'), JSON.stringify(state))
+    const result = box.run('publish', '--pr', '4', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, 'page: https://github.com/owner/app/blob/qa-evidence-pr-4-page/README.md\n')
+    const check = box.run('check', '--pr', '4')
+    assert.equal(check.status, 0, `a page is judged from its own tree, not the (truncated) default branch: ${check.stderr}`)
+  } finally {
+    box.done()
+  }
+})
+
+test('a run that loses a race to another writer re-reads the page and appends its round', () => {
+  const box = sandbox()
+  try {
+    const state = box.read()
+    state.race = true
+    writeFileSync(join(box.dir, 'state.json'), JSON.stringify(state))
+    const result = box.run('publish', '--pr', '6', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    const tree = box.tree('qa-evidence-pr-6')
+    assert.ok(tree['other.png'] && tree['round-2/01-login.png'], `the other run's page is kept and this round lands after it: ${Object.keys(tree)}`)
+    assert.match(box.text('qa-evidence-pr-6', 'README.md'), /^# other run\n[\s\S]*round-2\/01-login\.png\)\n$/)
+  } finally {
+    box.done()
+  }
+})
+
+test('--branch rejects names that would escape the ref path', () => {
+  const box = sandbox()
+  try {
+    for (const name of ['../main', '-x', '/x', 'a//b', 'x/']) {
+      const bad = box.run('check', `--branch=${name}`)
+      assert.equal(bad.status, 1, `${name} must be rejected`)
+      assert.match(bad.stderr, /invalid branch name/)
+    }
+  } finally {
+    box.done()
+  }
+})
+
 test('the GitHub descriptors run the helper and the installers ship it', () => {
   const read = (path) => readFileSync(join(root, path), 'utf8')
   for (const path of ['skills/om-setup-agent-pipeline/references/trackers/github.md', '.ai/trackers/github.md']) {
     const section = read(path).match(/#### attach-image-evidence\n[\s\S]*?(?=\n#### )/)?.[0]
     assert.ok(section, `${path}: attach-image-evidence not found`)
-    assert.match(section, /^node \.ai\/trackers\/github-qa-evidence\.mjs publish --pr \{prNumber\}/m, `${path}: publishes through the helper`)
+    assert.match(section, /^node \.ai\/trackers\/github-qa-evidence\.mjs publish --repo "\$\(tracker_repo\)" --pr \{prNumber\}/m, `${path}: publishes through the helper`)
     assert.doesNotMatch(section, /raw\.githubusercontent\.com\/\$\{OWNER_REPO\}|inline rendering is unavailable/, `${path}: the private-repo fallback is gone`)
   }
   assert.equal(realpathSync(join(root, '.ai/trackers/github-qa-evidence.mjs')), realpathSync(SCRIPT), "this repo's own descriptor runs the shipped helper")

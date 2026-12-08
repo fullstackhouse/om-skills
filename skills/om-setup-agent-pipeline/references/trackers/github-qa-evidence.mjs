@@ -58,11 +58,25 @@ export function isEvidencePage(branchPaths) {
   return branchPaths.every((filePath) => filePath === 'README.md' || /^(round-\d+\/)?[^/]+$/.test(filePath) && isImagePath(filePath))
 }
 
+// A link target with a space, `#` or `?` in it does not render as an image: encode each segment.
+// resolveLinkTarget decodes them again.
+export function linkPath(filePath) {
+  return filePath.split('/').map((segment) => encodeURIComponent(segment).replace(/\(/g, '%28').replace(/\)/g, '%29')).join('/')
+}
+
+export function altText(text) {
+  return String(text).replace(/([[\]\\])/g, '\\$1')
+}
+
+function linkFromIndex(indexPath, filePath) {
+  return linkPath(relativeFromIndex(indexPath, filePath))
+}
+
 export function renderEvidencePage({ title, intro, images }) {
   const lines = [`# ${title}`]
   if (intro && intro.trim()) lines.push('', intro.trim())
   for (const image of images) {
-    lines.push('', `## ${image.caption}`, '', `![${image.caption}](./${image.file})`)
+    lines.push('', `## ${image.caption}`, '', `![${altText(image.caption)}](./${linkPath(image.file)})`)
   }
   return `${lines.join('\n')}\n`
 }
@@ -76,14 +90,14 @@ export function appendEvidenceRound(page, { heading, intro, dir, images }) {
   const lines = [`## ${heading}`]
   if (intro && intro.trim()) lines.push('', intro.trim())
   for (const image of images) {
-    lines.push('', `### ${image.caption}`, '', `![${image.caption}](./${dir}/${image.file})`)
+    lines.push('', `### ${image.caption}`, '', `![${altText(image.caption)}](./${dir}/${linkPath(image.file)})`)
   }
   return `${page.replace(/\s*$/, '')}\n\n${lines.join('\n')}\n`
 }
 
 export function renderComment({ body, pageUrl, inlineImages = [] }) {
   const parts = [body.trimEnd(), '', `**[Open the screenshots](${pageUrl})**`]
-  for (const { caption, url } of inlineImages) parts.push('', `![${caption}](${url})`)
+  for (const { caption, url } of inlineImages) parts.push('', `![${altText(caption)}](${url})`)
   return `${parts.join('\n')}\n`
 }
 
@@ -174,7 +188,7 @@ function convertTable(rows, indexPath, repoSlug, imageSet, level) {
         const named = linkLabelIsFilename(link.label, link.file) ? '' : link.label
         const label = [column && `**${column}**`, named].filter(Boolean).join(' — ')
         if (label) out.push(label, '')
-        out.push(`![${named || column || title}](${relativeFromIndex(indexPath, link.file)})`, '')
+        out.push(`![${altText(named || column || title)}](${linkFromIndex(indexPath, link.file)})`, '')
       }
     }
   }
@@ -187,7 +201,7 @@ function convertLine(line, indexPath, repoSlug, imageSet) {
     const resolved = resolveLinkTarget(target, indexPath, repoSlug)
     if (!resolved || !imageSet.has(resolved)) return whole
     const alt = linkLabelIsFilename(label, resolved) ? captionFromFilename(resolved) : label
-    const embed = `![${alt}](${relativeFromIndex(indexPath, resolved)})`
+    const embed = `![${altText(alt)}](${linkFromIndex(indexPath, resolved)})`
     return linkLabelIsFilename(label, resolved) ? embed : `${label}\n\n${embed}\n`
   })
 }
@@ -215,7 +229,7 @@ export function embedImageLinks(markdown, indexPath, repoSlug, imageSet) {
 
 export function appendImages(markdown, indexPath, files) {
   if (!files.length) return markdown
-  const sections = files.map((file) => `## ${captionFromFilename(file)}\n\n![${captionFromFilename(file)}](${relativeFromIndex(indexPath, file)})`)
+  const sections = files.map((file) => `## ${captionFromFilename(file)}\n\n![${altText(captionFromFilename(file))}](${linkFromIndex(indexPath, file)})`)
   return `${markdown.replace(/\s*$/, '')}\n\n${sections.join('\n\n')}\n`
 }
 
@@ -300,11 +314,13 @@ function api(endpoint, { method = 'GET', body } = {}) {
   return out.trim() ? JSON.parse(out) : null
 }
 
+// Only a 404 means "absent"; any other failure must not be mistaken for a missing branch.
 function tryApi(endpoint) {
   try {
     return api(endpoint)
-  } catch {
-    return null
+  } catch (error) {
+    if (/\(HTTP 404\)/.test(error.message)) return null
+    throw error
   }
 }
 
@@ -312,8 +328,9 @@ function branchHead(repo, branch) {
   return tryApi(`repos/${repo}/git/ref/heads/${branch}`)?.object?.sha ?? null
 }
 
-function treeBlobs(repo, ref) {
+function treeBlobs(repo, ref, { allowTruncated = false } = {}) {
   const tree = api(`repos/${repo}/git/trees/${ref}?recursive=1`)
+  if (tree.truncated && allowTruncated) return null
   if (tree.truncated) throw new Error(`the tree of ${ref} is too large to read in one request`)
   return new Map(tree.tree.filter((entry) => entry.type === 'blob').map((entry) => [entry.path, entry.sha]))
 }
@@ -346,7 +363,10 @@ function commitFiles({ repo, branch, files, baseTree, parent, message }) {
 // `<name>-page`, so publishing never overwrites that branch's README.md.
 function pageBranch(repo, branch) {
   for (const candidate of [branch, `${branch}-page`]) {
-    if (!branchHead(repo, candidate) || isEvidencePage([...treeBlobs(repo, candidate).keys()])) return candidate
+    if (!branchHead(repo, candidate)) return candidate
+    // A tree too large to list in one request is never a page.
+    const blobs = treeBlobs(repo, candidate, { allowTruncated: true })
+    if (blobs && isEvidencePage([...blobs.keys()])) return candidate
   }
   throw new Error(`${branch} and ${branch}-page both hold more than an evidence page; run "rebuild --branch ${branch}" for their screenshots`)
 }
@@ -357,15 +377,39 @@ function pageUrl(repo, branch, filePath) {
 
 function evidenceFiles(repo, branch) {
   const branchFiles = treeBlobs(repo, branch)
+  if (isEvidencePage([...branchFiles.keys()])) return splitEvidence(repo, [...branchFiles])
   const defaultBranch = api(`repos/${repo}`).default_branch
-  const comparison = branch === defaultBranch ? null : tryApi(`repos/${repo}/compare/${defaultBranch}...${encodeURIComponent(branch)}`)
+  // Unrelated histories make compare fail (404); any failure here only means "read the default tree".
+  let comparison = null
+  if (branch !== defaultBranch) {
+    try {
+      comparison = api(`repos/${repo}/compare/${defaultBranch}...${encodeURIComponent(branch)}`)
+    } catch {
+      comparison = null
+    }
+  }
   const addedPaths = comparison?.files ? new Set(comparison.files.filter((file) => file.status !== 'removed').map((file) => file.filename)) : null
   const defaultPaths = addedPaths ? new Set() : new Set(treeBlobs(repo, defaultBranch).keys())
   const selected = new Set(selectEvidencePaths({ branchPaths: [...branchFiles.keys()], addedPaths, defaultPaths }))
-  const changed = [...branchFiles].filter(([filePath]) => selected.has(filePath))
+  return splitEvidence(repo, [...branchFiles].filter(([filePath]) => selected.has(filePath)))
+}
+
+function splitEvidence(repo, changed) {
   const images = changed.filter(([filePath]) => isImagePath(filePath)).map(([filePath]) => filePath).sort((left, right) => left.localeCompare(right))
   const markdown = new Map(changed.filter(([filePath]) => isMarkdownPath(filePath)).map(([filePath, sha]) => [filePath, readBlob(repo, sha)]))
   return { images, markdown }
+}
+
+// Two runs on one PR can read the same head; the loser's fast-forward fails with a 422. Re-read
+// the page and build the round again on the new head.
+function withRetry(attempt, tries = 3) {
+  for (let left = tries; ; left--) {
+    try {
+      return attempt()
+    } catch (error) {
+      if (left <= 1 || !/\(HTTP 422\)/.test(error.message)) throw error
+    }
+  }
 }
 
 function publish(repo, options, imagePaths) {
@@ -380,9 +424,6 @@ function publish(repo, options, imagePaths) {
   const duplicate = names.find((name, index) => names.indexOf(name) !== index)
   if (duplicate) throw new Error(`two images share the file name ${duplicate}`)
   const captions = options.captions ? JSON.parse(fs.readFileSync(options.captions, 'utf8')) : {}
-  const branch = pageBranch(repo, named)
-  const parent = branchHead(repo, branch)
-  const existing = parent ? treeBlobs(repo, branch) : new Map()
   const images = imagePaths.map((imagePath) => {
     const file = path.basename(imagePath)
     return { file, caption: captions[file] ?? captionFromFilename(file), sha: createBlob(repo, fs.readFileSync(imagePath)) }
@@ -390,31 +431,37 @@ function publish(repo, options, imagePaths) {
   const intro = options['intro-file'] ? fs.readFileSync(options['intro-file'], 'utf8') : ''
   const label = options.pr ? `PR #${options.pr}` : options.slug
   const title = options.title ?? `${label} screenshots`
-  let commit
-  let placed
-  if (!parent || options.replace) {
-    const readme = renderEvidencePage({ title, intro, images })
-    placed = images.map((image) => ({ ...image, path: image.file }))
-    const files = [...placed.map(({ path: filePath, sha }) => ({ path: filePath, sha })), { path: 'README.md', sha: createBlob(repo, Buffer.from(readme)) }]
-    commit = commitFiles({ repo, branch, files, parent, message: `evidence: ${label} screenshots` })
-  } else {
-    const dir = nextRoundDir([...existing.keys()])
-    const date = new Date().toISOString().slice(0, 10)
-    const heading = `${date}, ${dir.replace('-', ' ')}${options.title ? ` — ${options.title}` : ''}`
-    const page = existing.has('README.md') ? readBlob(repo, existing.get('README.md')) : `# ${label} screenshots\n`
-    const readme = appendEvidenceRound(page, { heading, intro, dir, images })
-    placed = images.map((image) => ({ ...image, path: `${dir}/${image.file}` }))
-    const files = [...placed.map(({ path: filePath, sha }) => ({ path: filePath, sha })), { path: 'README.md', sha: createBlob(repo, Buffer.from(readme)) }]
-    const baseTree = api(`repos/${repo}/git/commits/${parent}`).tree.sha
-    commit = commitFiles({ repo, branch, files, baseTree, parent, message: `evidence: ${label} screenshots, ${dir}` })
-  }
+  const { branch, commit, placed } = withRetry(() => {
+    const branch = pageBranch(repo, named)
+    const parent = branchHead(repo, branch)
+    const existing = parent ? treeBlobs(repo, branch) : new Map()
+    let commit
+    let placed
+    if (!parent || options.replace) {
+      const readme = renderEvidencePage({ title, intro, images })
+      placed = images.map((image) => ({ ...image, path: image.file }))
+      const files = [...placed.map(({ path: filePath, sha }) => ({ path: filePath, sha })), { path: 'README.md', sha: createBlob(repo, Buffer.from(readme)) }]
+      commit = commitFiles({ repo, branch, files, parent, message: `evidence: ${label} screenshots` })
+    } else {
+      const dir = nextRoundDir([...existing.keys()])
+      const date = new Date().toISOString().slice(0, 10)
+      const heading = `${date}, ${dir.replace('-', ' ')}${options.title ? ` — ${options.title}` : ''}`
+      const page = existing.has('README.md') ? readBlob(repo, existing.get('README.md')) : `# ${label} screenshots\n`
+      const readme = appendEvidenceRound(page, { heading, intro, dir, images })
+      placed = images.map((image) => ({ ...image, path: `${dir}/${image.file}` }))
+      const files = [...placed.map(({ path: filePath, sha }) => ({ path: filePath, sha })), { path: 'README.md', sha: createBlob(repo, Buffer.from(readme)) }]
+      const baseTree = api(`repos/${repo}/git/commits/${parent}`).tree.sha
+      commit = commitFiles({ repo, branch, files, baseTree, parent, message: `evidence: ${label} screenshots, ${dir}` })
+    }
+    return { branch, commit, placed }
+  })
   const url = pageUrl(repo, branch, 'README.md')
   console.log(`page: ${url}`)
   if (options['comment-file']) {
     // A public repository serves raw files to anyone, so the comment can show the images too.
     // Pin them to this commit: a later round or --replace must not change what this comment shows.
     const isPrivate = api(`repos/${repo}`).private !== false
-    const inlineImages = isPrivate ? [] : placed.map(({ caption, path: filePath }) => ({ caption, url: `https://raw.githubusercontent.com/${repo}/${commit}/${filePath}` }))
+    const inlineImages = isPrivate ? [] : placed.map(({ caption, path: filePath }) => ({ caption, url: `https://raw.githubusercontent.com/${repo}/${commit}/${linkPath(filePath)}` }))
     const body = renderComment({ body: fs.readFileSync(options['comment-file'], 'utf8'), pageUrl: url, inlineImages })
     const commentUrl = gh(['pr', 'comment', String(options.pr), '--repo', repo, '--body-file', '-'], body).trim().split('\n').pop()
     console.log(`comment: ${commentUrl}`)
@@ -423,7 +470,8 @@ function publish(repo, options, imagePaths) {
 
 function resolveBranch(repo, options, { legacy = false } = {}) {
   if (options.branch) {
-    if (!/^[A-Za-z0-9._/-]+$/.test(options.branch)) throw new Error(`invalid branch name: ${options.branch}`)
+    const name = options.branch
+    if (!/^[A-Za-z0-9._/-]+$/.test(name) || /^[-/]|\/$|\.\.|\/\//.test(name)) throw new Error(`invalid branch name: ${name}`)
     return options.branch
   }
   const named = evidenceBranchName(options)
