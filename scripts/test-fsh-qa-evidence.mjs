@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -496,7 +496,10 @@ test('the GitHub descriptors run the helper and the installers ship it', () => {
     assert.match(section, /^node \.ai\/trackers\/github-qa-evidence\.mjs publish --repo "\$\(tracker_repo\)" --pr \{prNumber\}/m, `${path}: publishes through the helper`)
     assert.doesNotMatch(section, /raw\.githubusercontent\.com\/\$\{OWNER_REPO\}|inline rendering is unavailable/, `${path}: the private-repo fallback is gone`)
   }
-  assert.equal(realpathSync(join(root, '.ai/trackers/github-qa-evidence.mjs')), realpathSync(SCRIPT), "this repo's own descriptor runs the shipped helper")
+  // A regular-file copy, not a symlink: installers that unpack this repo's archive reject symlink entries.
+  const ownCopy = join(root, '.ai/trackers/github-qa-evidence.mjs')
+  assert.ok(lstatSync(ownCopy).isFile(), "this repo's own helper copy is a regular file")
+  assert.equal(readFileSync(ownCopy, 'utf8'), readFileSync(SCRIPT, 'utf8'), "this repo's own descriptor runs the shipped helper, byte for byte")
   assert.match(read('skills/om-setup-agent-pipeline/SKILL.md'), /shipped `<tracker>\.md` and `<tracker>-\*\.mjs` helpers \(a companion's too\) from this skill's `references\/trackers\/` to `\.ai\/trackers\/`/, 'setup installs the helper with the descriptor')
   assert.match(read('skills/om-apply-upgrade-notes/SKILL.md'), /\*\*Helper scripts\*\* shipped beside a descriptor/, 'upgrades install the helper')
   assert.match(read('UPGRADE_NOTES.md'), /\| `\.ai\/trackers\/github-qa-evidence\.mjs`/, 'UPGRADE_NOTES lists the helper as an installed artifact')
