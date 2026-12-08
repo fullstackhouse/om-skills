@@ -773,6 +773,7 @@ jq -n --arg t "<title>" --argjson draft "$DRAFT" \
   "$GL_JQ_DEFS"'{title: (if $draft and ($t | test(gl_draft_re; "i") | not) then "Draft: " + $t else $t end)}' \
   | gl_write PUT "projects/$(gl_project)/merge_requests/{prNumber}" >/dev/null
 jq -n --rawfile d <body-file> '{description: $d}' | gl_write PUT "projects/$(gl_project)/merge_requests/{prNumber}" >/dev/null
+jq -n --arg b "<branch>" '{target_branch: $b}' | gl_write PUT "projects/$(gl_project)/merge_requests/{prNumber}" >/dev/null   # retarget (stacked MR)
 ```
 
 #### close-pr

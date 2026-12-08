@@ -77,3 +77,29 @@ as an ordinary PR.
   after a passing re-test. A run that stops on a blocker now leaves `changes-requested` instead of
   setting `blocked`, which `SDLC.md` reserves for humans.
   Spec: `references/fsh-pipeline-hold.md` in each of those skills.
+- **Restack stacked PRs after a squash merge** (`om-approve-merge-pr`). A squash merge lands the
+  parent as one new commit, so a PR stacked on it still carries the parent's original commits and
+  conflicts with the base. Before merging such a PR, and for every open PR based on the branch it
+  just merged, the skill replays only the child's own commits (`git rebase --onto`), checks them
+  with `git range-diff`, retargets the base (**update-pr** now takes an optional new base) and
+  pushes with `--force-with-lease`. Spec: `skills/om-approve-merge-pr/references/fsh-stacked-prs.md`.
+- **A merge approval carries across landing work** (`om-approve-merge-pr`). The QA head check no
+  longer asks for a new yes after a rebase, a base merge, a restack or a mechanical conflict fix:
+  `git range-diff` (plus `git log --remerge-diff` for merges) must show no new behaviour, and the
+  skill comments `Merge approval carried to: <sha>` without writing a `QA head:` line. Every other
+  gate still applies at the new head. Spec: `skills/om-approve-merge-pr/references/fsh-approval-carry.md`.
+- **How It Works diagrams in specs** (`om-spec-writing`). A spec whose change spans two or more
+  modules or an external system, or adds a job, a retry or a lifecycle, carries at most three
+  Mermaid diagrams (module flowchart, a sequence with failures in `alt`, a state diagram) whose
+  arrows name the real commands and events. Review heuristic 11 checks it.
+  Spec: `skills/om-spec-writing/references/fsh-how-it-works.md`.
+- **Values the clock alone changes** (`om-code-review` heuristic 11). A stored value that goes
+  stale with time alone, with nothing scheduled to rewrite it, is a major finding.
+- **Entrypoint lessons** (`om-prepare-test-env`). Ask once whether to run managed or boot once
+  (managed when unattended); detach the long-lived owner with `nohup` plus a new session (`setsid`,
+  or Perl's on macOS) and tear down its process group; verify the rebuild in before/after QA;
+  make the lock a file (`owner.json`) inside the lock directory; and four smaller traps.
+  Spec: `skills/om-prepare-test-env/references/fsh-entrypoint-lessons.md`.
+- **32 KiB AGENTS.md chain budget** (`om-create-agents-md`). Every root-to-leaf `AGENTS.md` chain
+  stays within Codex's default `project_doc_max_bytes`, checked after every change.
+  Spec: `skills/om-create-agents-md/references/fsh-instruction-budget.md`.

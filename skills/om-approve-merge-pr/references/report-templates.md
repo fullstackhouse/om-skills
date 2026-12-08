@@ -15,6 +15,8 @@ or review findings → `om-auto-fix-pr {prNumber}`; QA and hard label blocks nee
 the human path in the skill. Disclose disabled label checks or a rejected
 self-approval when relevant. Mention branch deletion only if requested and done.
 Omit routine passed-gate lists and “no follow-up requested.”
+Name each restacked PR (old → new head) and each skipped one with its reason (FSH,
+`references/fsh-stacked-prs.md`).
 
 End with these exact fields; include the issue only when this run has one:
 

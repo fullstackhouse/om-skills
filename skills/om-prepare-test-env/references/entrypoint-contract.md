@@ -8,7 +8,7 @@ The generated script is self-sufficient: everything this skill used to do per
 run now happens inside it, with no agent reasoning at run time. The contract is
 flavor-independent — the steps below are shown as POSIX `sh`; the PowerShell
 flavor implements the identical sequence with the equivalents listed at the end
-of this section. In order:
+of this section. Apply `references/fsh-entrypoint-lessons.md` on top (FSH fork). In order:
 
 1. **Marker + parameters.** First lines after the shebang:
 

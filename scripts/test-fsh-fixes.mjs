@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -199,6 +200,195 @@ for (const name of readdirSync(join(root, "skills"))) {
   for (const path of filesUnder(`skills/${name}`)) {
     assert.doesNotMatch(read(path), /set_pipeline_label/,
       `${path}: calls set_pipeline_label without references/fsh-pipeline-hold.md (add the skill to HOLD_SKILLS)`);
+  }
+}
+
+// --- Merge-flow ports: stacked-PR restack and an approval carried across landing work ---
+// The docs name the commands; the scratch repo below proves each one does what the doc claims.
+const approveSkill = read("skills/om-approve-merge-pr/SKILL.md");
+for (const ref of ["references/fsh-stacked-prs.md", "references/fsh-approval-carry.md"]) {
+  assert.match(approveSkill, new RegExp(ref.replace(/[.]/g, "\\.")), `om-approve-merge-pr: must point at ${ref}`);
+}
+assert.equal((approveSkill.match(/references\/fsh-stacked-prs\.md/g) ?? []).length, 2,
+  "om-approve-merge-pr: restack before the merge (step 1) and after it (step 4)");
+assert.match(approveSkill, /^\s+- \*\*FSH:\*\* before asking, check whether the user's merge approval carries/m,
+  "om-approve-merge-pr: the carry check sits under the QA head check");
+const stackedDoc = read("skills/om-approve-merge-pr/references/fsh-stacked-prs.md");
+const carryDoc = read("skills/om-approve-merge-pr/references/fsh-approval-carry.md");
+for (const [doc, text] of [
+  [stackedDoc, "git rebase --onto origin/<base> <P headRefOid>"],
+  [stackedDoc, "git range-diff <P headRefOid>..<C headRefOid> origin/<base>..HEAD"],
+  [stackedDoc, "git push --force-with-lease=refs/heads/<headRefName>:<C headRefOid> origin HEAD:refs/heads/<headRefName>"],
+  [stackedDoc, "land it first"],
+  [carryDoc, "git range-diff origin/<base> <old head> <new head>"],
+  [carryDoc, "git range-diff <parent head>..<old head> origin/<base>..<new head>"],
+  [carryDoc, "git log --first-parent --merges --remerge-diff --format=%H <new head> ^<old head> ^origin/<base>"],
+  [carryDoc, "Merge approval carried to: <new head>"],
+]) assert.ok(doc.includes(text), `merge-flow docs: missing ${text}`);
+assert.match(stackedDoc, /Write no `QA head:` line/, "a restack must not write a QA head");
+assert.ok(approveSkill.indexOf("**Stacked on another PR**") < approveSkill.indexOf('`mergeable == "CONFLICTING"`'),
+  "om-approve-merge-pr: the stacked check runs before the CONFLICTING route, which would merge the base");
+assert.match(stackedDoc, /Restack only once step 2\s+has run up to the QA head check/, "a PR the skill would refuse is never rewritten");
+assert.match(stackedDoc, /`C`'s base is `P`'s base, because the host retargeted `C`/, "a child the host retargeted after the parent's branch was deleted is still stacked");
+assert.match(stackedDoc, /open\*\* PR's head branch, other than the configured `baseBranch` or a\s+long-lived branch/, "an open promotion PR on the base branch does not block every PR");
+assert.match(stackedDoc, /Before calling \*\*merge-pr\*\*, list the open PRs/, "children are listed before GitHub retargets them");
+assert.match(stackedDoc, /Skip a child that carries `qa-failed`, `do-not-merge`, `blocked`, an active\s+`qa`, `in-progress`/, "children under a hold or claim are not rewritten");
+assert.match(stackedDoc, /must not\s+be the configured `baseBranch` or a long-lived branch/, "a long-lived base is not a stacked parent");
+assert.match(carryDoc, /measured from the old head of step 1/, "new behaviour is measured from the QA head, not the approval time");
+assert.match(carryDoc, /any resolution that keeps one side and drops the other's change/, "a keep-one-side resolution can drop behaviour, so it is not landing work");
+assert.match(carryDoc, /Write no `QA head:` line/, "a carried approval must not write a QA head");
+assert.match(carryDoc, /`qa-failed`, `do-not-merge`,\s+`blocked`, an active `qa`/, "the hard holds still apply at the new head");
+for (const path of ["skills/om-setup-agent-pipeline/references/trackers/github.md", ".ai/trackers/github.md"]) {
+  assert.match(read(path), /^gh api -X PATCH repos\/\{owner\}\/\{repo\}\/pulls\/\{prNumber\} -f base="<branch>"/m, `${path}: update-pr retargets the base`);
+}
+assert.match(read("skills/om-setup-agent-pipeline/references/trackers/TEMPLATE.md"), /\*\*update-pr\*\*[^\n]*Optionally a new base branch/,
+  "TEMPLATE: update-pr documents the optional base");
+
+{
+  const repo = mkdtempSync(join(tmpdir(), "fsh-restack-"));
+  const git = (...args) => {
+    const result = spawnSync("git", args, { cwd: repo, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+    assert.equal(result.status, 0, `git ${args.join(" ")}: ${result.stderr}`);
+    return result.stdout.trim();
+  };
+  const commit = (file, text, message) => { writeFileSync(join(repo, file), text); git("add", file); git("commit", "-qm", message); return git("rev-parse", "HEAD"); };
+  try {
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "t@example.com"); git("config", "user.name", "t");
+    commit("base.txt", "base\n", "base");
+    git("checkout", "-qb", "parent");
+    commit("parent.txt", "p1\n", "parent 1");
+    const parentHead = commit("parent.txt", "p1\np2\n", "parent 2");
+    git("checkout", "-qb", "child");
+    const childHead = commit("child.txt", "c1\n", "child 1");
+    git("checkout", "-q", "main");
+    git("merge", "--squash", "-q", "parent"); git("commit", "-qm", "parent (squash)");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    // Restack: only the child's own commit is replayed, and the documented range-diff pairs it.
+    git("checkout", "-q", "child");
+    git("rebase", "-q", "--onto", "origin/main", parentHead);
+    assert.equal(git("rev-list", "--count", "origin/main..HEAD"), "1", "restack replays only the child's commits");
+    const restackDiff = git("range-diff", `${parentHead}..${childHead}`, "origin/main..HEAD");
+    assert.match(restackDiff, /^1: +\w+ = 1: +\w+ child 1$/m, `restack range-diff pairs the child commit:\n${restackDiff}`);
+    assert.doesNotMatch(restackDiff, /^\S+: +\S+ [<>!]/m, "nothing unpaired after a clean restack");
+    // Without the parent's head as the start, the old range shows the parent's commits as dropped.
+    assert.match(git("range-diff", "origin/main", childHead, "HEAD"), /^\d+: +\w+ < +-: +-+ parent 1$/m,
+      "the plain form lists the squashed parent's commits as dropped, which the restack form avoids");
+    // Carry: a base merge keeps the PR's own commits equal; a new commit shows up unpaired.
+    const oldHead = git("rev-parse", "HEAD");
+    git("checkout", "-q", "main"); commit("other.txt", "o\n", "base moves on"); git("update-ref", "refs/remotes/origin/main", "main");
+    git("checkout", "-q", "child"); git("merge", "-q", "--no-edit", "origin/main");
+    const mergeHead = git("rev-parse", "HEAD");
+    const landing = git("range-diff", "origin/main", oldHead, mergeHead);
+    assert.match(landing, /^1: +\w+ = 1: +\w+ child 1$/m, `a base merge is landing work:\n${landing}`);
+    assert.doesNotMatch(landing, /^\S+: +\S+ [<>!]/m, "a base merge pairs every commit");
+    const remerge = (from, to) => git("log", "--first-parent", "--merges", "--remerge-diff", "--format=%H", to, `^${from}`, "^origin/main");
+    assert.equal(remerge(oldHead, mergeHead), mergeHead, "a clean base merge shows no resolution");
+    // A conflicted merge resolved with new logic shows up in the documented remerge-diff log.
+    git("checkout", "-q", "main"); commit("child.txt", "base edit\n", "base edits child.txt"); git("update-ref", "refs/remotes/origin/main", "main");
+    git("checkout", "-q", "child");
+    spawnSync("git", ["merge", "-q", "--no-edit", "origin/main"], { cwd: repo, env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+    writeFileSync(join(repo, "child.txt"), "c1 and base edit, reconciled\n"); git("add", "child.txt"); git("commit", "-qm", "merge base");
+    const conflicted = git("rev-parse", "HEAD");
+    assert.match(remerge(mergeHead, conflicted), /^\+c1 and base edit, reconciled$/m, "remerge-diff shows how the conflict was resolved");
+    git("reset", "-q", "--hard", mergeHead);
+    const behaviour = commit("child.txt", "c1\nc2\n", "child 2");
+    assert.match(git("range-diff", "origin/main", oldHead, behaviour), /^-: +-+ > 2: +\w+ child 2$/m,
+      "a commit pushed after the approval shows as new");
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+
+// --- om-spec-writing: How It Works diagrams; om-code-review: values the clock alone changes ---
+const specSkill = read("skills/om-spec-writing/SKILL.md");
+assert.match(specSkill, /## 📝 Architecture\n[^\n]*\n\n## 📝 How It Works\n\{Required when[^\n]*references\/fsh-how-it-works\.md`\.\}\n\n## 📝 Data Model/,
+  "om-spec-writing: the template carries How It Works after Architecture");
+assert.match(specSkill, /^11\. \*\*How It Works\*\* \(FSH\)/m, "om-spec-writing: review heuristic 11 checks the diagrams");
+const howItWorks = read("skills/om-spec-writing/references/fsh-how-it-works.md");
+for (const kind of ["`flowchart`", "`sequenceDiagram`", "`stateDiagram-v2`", "`alt`", "at most three", "Open Questions"]) {
+  assert.ok(howItWorks.includes(kind), `fsh-how-it-works.md: missing ${kind}`);
+}
+assert.match(read("skills/om-code-review/SKILL.md"),
+  /^11\. \*\*Values the clock alone changes\*\* \(FSH\):[^\n]*nothing scheduled to rewrite it[^\n]*\*\*major\*\*[^\n]*scheduled recompute/m,
+  "om-code-review: heuristic 11 flags clock-driven stored values as major");
+
+// --- om-prepare-test-env: entrypoint lessons; the detach snippet starts a group teardown can kill ---
+assert.match(read("skills/om-prepare-test-env/SKILL.md"), /\*\*FSH lessons\*\* — apply `references\/fsh-entrypoint-lessons\.md`/,
+  "om-prepare-test-env: step 2 points at the lessons");
+assert.match(read("skills/om-prepare-test-env/references/entrypoint-contract.md"), /references\/fsh-entrypoint-lessons\.md/,
+  "entrypoint-contract.md: points at the lessons");
+const lessons = read("skills/om-prepare-test-env/references/fsh-entrypoint-lessons.md");
+assert.ok(lessons.includes('`( set -C; printf … > "$LOCK_DIR/owner.json" )`'), "fsh-entrypoint-lessons.md: noclobber stays inside a subshell, or later writes to existing files fail");
+assert.match(lessons, /A group outlives its leader, so signal it even when the owner itself is gone/, "fsh-entrypoint-lessons.md: teardown signals the group before falling back to the port listener");
+for (const text of ["--force-rebuild", "builtCommit", "$LOCK_DIR/owner.json", "git check-ignore", "executablePath",
+  "waiting for container ports to be bound to the host", "networkidle", "use managed"]) {
+  assert.ok(lessons.includes(text), `fsh-entrypoint-lessons.md: missing ${text}`);
+}
+assert.doesNotMatch(lessons, /\bOM_|yarn/i, "fsh-entrypoint-lessons.md: stays product-agnostic");
+assert.match(lessons, /Signal only when a process in the group[\s\S]*runs the recorded launch command/,
+  "fsh-entrypoint-lessons.md: teardown checks a recorded PID still names this environment's group before signalling it");
+assert.match(stackedDoc, /git rev-list --reverse --no-merges <C headRefOid> \^<P headRefOid> \^origin\/<base>/,
+  "fsh-stacked-prs.md: a child that merged the base into itself is restacked by picking only its own commits");
+assert.match(stackedDoc, /skip a draft\s+child and one opened by someone other than this PR's author/,
+  "fsh-stacked-prs.md: after merging, drafts and other authors' children are not force-pushed");
+const detach = lessons.match(/```sh\n(# detach <command[\s\S]*?)```/)?.[1];
+assert.ok(detach, "fsh-entrypoint-lessons.md: detach snippet not found");
+const teardown = lessons.match(/```sh\n(kill -s TERM[\s\S]*?)```/)?.[1];
+assert.ok(teardown, "fsh-entrypoint-lessons.md: teardown snippet not found");
+// Test the TERM line on its own: the KILL escalation would otherwise mask a TERM line the shell rejects.
+const termLine = teardown.split("\n")[0];
+assert.match(teardown, /^kill -s KILL -- "-\$OWNER_PID"/m, "fsh-entrypoint-lessons.md: teardown escalates to KILL with kill -s");
+const shells = ["sh", "dash", "bash"].filter((shell) => !spawnSync(shell, ["-c", "true"]).error);
+for (const [variant, snippet, shell] of shells.flatMap((shell) => [["as written", detach, shell], ["perl fallback", detach.replace("command -v setsid", "false"), shell]])) {
+  if (variant === "perl fallback" && spawnSync("perl", ["-e", "1"]).error) continue;
+  const dir = mkdtempSync(join(tmpdir(), "fsh-detach-"));
+  try {
+    const result = spawnSync(shell, ["-c", `
+set -eu
+LOG="${dir}/boot.log"
+${snippet}
+detach sh -c 'sleep 30 & echo $! > "${dir}/child.pid"; wait' || { echo "owner does not lead its group"; exit 1; }
+[ "$(ps -o pgid= -p "$OWNER_PID" | tr -d ' ')" = "$OWNER_PID" ] || { echo "owner does not lead its group"; exit 1; }
+i=0; while [ ! -s "${dir}/child.pid" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+CHILD=$(cat "${dir}/child.pid")
+${termLine}
+i=0; while kill -0 "$CHILD" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
+kill -0 "$CHILD" 2>/dev/null && { echo "group teardown left the child running"; exit 1; }
+exit 0
+`], { encoding: "utf8" });
+    assert.equal(result.status, 0, `detach snippet (${variant}, ${shell}): ${result.stdout}${result.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// --- om-create-agents-md: the 32 KiB chain budget and its measuring function ---
+assert.match(read("skills/om-create-agents-md/SKILL.md"), /\*\*Instruction budget\*\* \(FSH\)[\s\S]{0,200}references\/fsh-instruction-budget\.md/,
+  "om-create-agents-md: Rules point at the budget");
+assert.match(read("skills/om-create-agents-md/references/verification.md"), /references\/fsh-instruction-budget\.md/,
+  "verification.md: step 6 checks the budget");
+const budgetDoc = read("skills/om-create-agents-md/references/fsh-instruction-budget.md");
+assert.match(budgetDoc, /32,768 bytes/, "fsh-instruction-budget.md: names the byte budget");
+const chainFn = budgetDoc.match(/```sh\n([\s\S]*?)\nagents_chain_max packages/)?.[1];
+assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
+{
+  const repo = mkdtempSync(join(tmpdir(), "fsh-agents-chain-"));
+  const put = (path, bytes) => { mkdirSync(join(repo, path, ".."), { recursive: true }); writeFileSync(join(repo, path), "x".repeat(bytes)); };
+  try {
+    spawnSync("git", ["init", "-q"], { cwd: repo });
+    put("AGENTS.md", 100); put("pkg/a/AGENTS.md", 50); put("pkg/a/deep/AGENTS.md", 20); put("pkg/ab/AGENTS.md", 999); put("draft.md", 70);
+    const chain = (target, draft = "draft.md") => spawnSync("sh", ["-c", `${chainFn}\nagents_chain_max ${target} ${draft}`], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    assert.equal(chain("pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "the draft replaces the target; a sibling with a shared prefix is not in its chains");
+    assert.equal(chain("AGENTS.md"), "1069 pkg/ab/AGENTS.md", "the root draft is measured against every chain");
+    assert.equal(chain("pkg/new/AGENTS.md"), "170 pkg/new/AGENTS.md", "a new file's chain is its ancestors plus the draft");
+    put("pkg/ab/AGENTS.override.md", 9); put("pkg/c/AGENTS.override.md", 3000);
+    assert.equal(chain("AGENTS.md"), "3070 pkg/c/AGENTS.md", "AGENTS.override.md stands in for AGENTS.md, also in a directory with only an override");
+    assert.equal(chain("pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "an override elsewhere leaves the target's chains alone");
+    assert.equal(chain("./pkg/a/AGENTS.md"), "190 pkg/a/deep/AGENTS.md", "a ./ prefix still lets the draft stand in for the target");
+    assert.equal(chain("pkg/ab/AGENTS.md"), "109 pkg/ab/AGENTS.md", "a target shadowed by an override is measured as the override Codex reads");
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
   }
 }
 

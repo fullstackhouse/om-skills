@@ -78,6 +78,9 @@ Supersedes: {repo-relative path of a prior spec this replaces, optionally `— s
 ## 📝 Architecture
 {Primary module, reused components and cross-system effects; current consumers and dependencies on future work. Use a small Mermaid flow only if it clarifies these effects, label existing/new/planned components and add a prose takeaway.}
 
+## 📝 How It Works
+{Required when the change spans 2+ modules or an external system, or adds a job, retry or lifecycle; else omit. At most 3 Mermaid diagrams, arrows named after real commands and events; its module flowchart replaces the Architecture flow: `references/fsh-how-it-works.md`.}
+
 ## 📝 Data Model
 {Entities, fields, relations, migrations; sensitive-data handling}
 
@@ -147,6 +150,7 @@ The interactive rule "never answer your own gate questions" is inverted here **o
 8. **Failure scenarios** — every external call, migration, and long-running job needs a documented failure mode and user-visible behavior.
 9. **Testability** — can each implementation Step be verified by a test? Steps that cannot be tested are not steps; they are hope.
 10. **Delta integrity** — when the spec changes observable behavior, does it carry a Delta? Does every requirement have a `WHEN`/`THEN` scenario? Does every MODIFIED or REMOVED entry name an existing requirement exactly, with a `Frozen by:` characterization test? `Frozen by: none` is a Medium finding.
+11. **How It Works** (FSH) — a change spanning 2+ modules or an external system, or adding a job, retry or lifecycle, carries the diagrams in `references/fsh-how-it-works.md`, arrows named after real commands and events, and flows through unmerged specs drawn with their disagreements listed. Missing or paraphrased: Medium.
 
 ## Rules
 

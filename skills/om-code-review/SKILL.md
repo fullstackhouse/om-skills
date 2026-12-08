@@ -143,6 +143,7 @@ When reviewing, pay special attention to:
 8. **Behavior changes**: tests that fail without the change, covering edge and failure cases, not just the happy path.
 9. **Permission-gated logic**: enforcement lives server-side; the UI merely reflects it.
 10. **Dependency changes**: necessity, health, license, lockfile consistency, no major upgrades silently bundled with feature work.
+11. **Values the clock alone changes** (FSH): a stored value that goes stale with time alone (an expiry passing, a date ending, a session passing a limit) with nothing scheduled to rewrite it, so lists, filters and totals read it stale until some unrelated write, is a **major**. Ask for a scheduled recompute, named in the module's agent docs, or for the value to be computed at read time from stored columns.
 
 ## Rules
 

@@ -182,6 +182,9 @@ happens once, and its result is the script.
      reuse, not rebuild.
    - **2.6 Report** — script paths, descriptor, base URL, cold/warm timings,
      in the run-report shape from `references/report-templates.md`.
+   - **FSH lessons** — apply `references/fsh-entrypoint-lessons.md` in 2.3,
+     2.5 and every repair: the one run-mode question, detaching the owner,
+     before/after QA on one worktree, the lock file, smaller traps.
 
    When the script cannot be made to pass cold+warm verification after two
    repair attempts, follow the fallback at the end of
