@@ -326,6 +326,12 @@ for (const text of ["--force-rebuild", "builtCommit", "$LOCK_DIR/owner.json", "g
   assert.ok(lessons.includes(text), `fsh-entrypoint-lessons.md: missing ${text}`);
 }
 assert.doesNotMatch(lessons, /\bOM_|yarn/i, "fsh-entrypoint-lessons.md: stays product-agnostic");
+assert.match(lessons, /Signal only when a process in the group[\s\S]*runs the recorded launch command/,
+  "fsh-entrypoint-lessons.md: teardown checks a recorded PID still names this environment's group before signalling it");
+assert.match(stackedDoc, /git rev-list --reverse --no-merges <C headRefOid> \^<P headRefOid> \^origin\/<base>/,
+  "fsh-stacked-prs.md: a child that merged the base into itself is restacked by picking only its own commits");
+assert.match(stackedDoc, /skip a draft\s+child and one opened by someone other than this PR's author/,
+  "fsh-stacked-prs.md: after merging, drafts and other authors' children are not force-pushed");
 const detach = lessons.match(/```sh\n(# detach <command[\s\S]*?)```/)?.[1];
 assert.ok(detach, "fsh-entrypoint-lessons.md: detach snippet not found");
 const teardown = lessons.match(/```sh\n(kill -s TERM[\s\S]*?)```/)?.[1];

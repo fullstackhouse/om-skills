@@ -47,7 +47,11 @@ beside the lock (below) once it succeeds. If the repo's runner tears the
 environment down once the process that launched it exits, turn that off with the runner's own
 switch: teardown is the down script's job.
 
-Teardown signals the whole group, waits (bounded), then escalates. Use `kill -s`: dash, the
+Teardown signals the whole group, waits (bounded), then escalates. First confirm the group is
+still this environment's: a PID file left by a crash or a reboot can name a group another
+program now owns. Signal only when a process in the group (`ps -A -o pgid=,command=`, rows whose
+pgid is `$OWNER_PID`) runs the recorded launch command; otherwise signal nothing, and just remove
+the stale files. Use `kill -s`: dash, the
 `/bin/sh` of Debian and Ubuntu, rejects `kill -TERM -- -<pgid>`, and `|| true` would hide it:
 
 ```sh
@@ -56,7 +60,7 @@ kill -s TERM -- "-$OWNER_PID" 2>/dev/null || true
 kill -s KILL -- "-$OWNER_PID" 2>/dev/null || true
 ```
 
-A group outlives its leader, so signal it even when the owner itself is gone. Only when no
+A group outlives its leader, so signal it even when the owner itself is gone, after that same check. Only when no
 process is left in the group (`kill -s 0 -- "-$OWNER_PID"` fails) but the descriptor's recorded
 app port still has a listener (`lsof -t -iTCP:"$PORT" -sTCP:LISTEN`), stop that listener, and
 only when its command line matches the recorded launch command. Never kill by process name.

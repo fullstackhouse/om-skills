@@ -51,7 +51,9 @@ was merged with its commits, or its branch moved after the merge): stop with "ba
   them to this PR's base and that query finds nothing. Once the merge has landed, restack each of
   them. A merge only queued to happen once checks pass has not landed: name those PRs in the
   report instead. Skip a child that carries `qa-failed`, `do-not-merge`, `blocked`, an active
-  `qa`, `in-progress` or another live claim, and report it with the reason.
+  `qa`, `in-progress` or another live claim, and report it with the reason. Also skip a draft
+  child and one opened by someone other than this PR's author: the approval covered this merge,
+  not rewriting their branch. Post the commands from "Restack one child" on it instead.
 
 ## Restack one child
 
@@ -63,10 +65,17 @@ was merged with its commits, or its branch moved after the merge): stop with "ba
    `git fetch origin <base>`, then
    `git rebase --onto origin/<base> <P headRefOid>`. It replays only the commits after the
    parent's final head.
-3. On a conflict, run `git rebase --abort` and leave `C` untouched. Don't resolve it here: hand
+   A child that merged the base into itself after the parent landed
+   (`git rev-list --merges <P headRefOid>..<C headRefOid>` is not empty) would replay the base's
+   own commits that way and conflict on them. Start from the base instead and pick only the
+   child's own commits: `git checkout --detach origin/<base>`, then
+   `git cherry-pick $(git rev-list --reverse --no-merges <C headRefOid> ^<P headRefOid> ^origin/<base>)`.
+3. On a conflict, run `git rebase --abort` (or `git cherry-pick --abort`) and leave `C` untouched. Don't resolve it here: hand
    it to `om-auto-fix-pr`. Before merging, that ends this run. After merging, report `C` with the
    conflicting files and go on with the next child, the follow-up and the report.
-4. Verify with `git range-diff <P headRefOid>..<C headRefOid> origin/<base>..HEAD`. Every child
+4. Verify with `git range-diff <P headRefOid>..<C headRefOid> origin/<base>..HEAD` (after a
+   cherry-pick: `git range-diff origin/<base>..<C headRefOid> origin/<base>..HEAD`, where the
+   parent's own commits stay unpaired on the old side and nothing else may). Every child
    commit must pair up: `=`, or `!` only where `<base>` changed the same lines after the parent
    merged. An unpaired commit or an unexplained difference: handle it as a conflict in 3.
 5. If `C`'s base is still `P`'s branch (not already retargeted by the host), retarget it to `<base>` with **update-pr** (new base).
