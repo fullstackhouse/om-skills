@@ -508,43 +508,25 @@ gh pr comment {prNumber} --body-file <path-or-process-substitution>
 ```
 
 #### attach-image-evidence
-`{prNumber}`, a markdown comment body (without the images), a `{slug}` (e.g. `pr-{prNumber}`), and a list of local PNG paths → post one comment with the images embedded **inline**, and return the comment URL.
+`{prNumber}`, a markdown comment body (without the images), a `{slug}` and a list of local image paths → one PR comment that links an evidence page showing every image **inline**; return the comment URL.
 
-GitHub does not accept image bytes through the comment API, so make the images referenceable first. For a **public** repo, upload them to a dedicated **slash-free** evidence branch (never the change's own branch) via the Contents API and reference `raw.githubusercontent.com` URLs — those render inline in comments:
+Images embedded straight in a comment render only in a public repo: a private repo's `raw.githubusercontent.com` URLs need a token. So run the helper the setup installs next to this descriptor, `.ai/trackers/github-qa-evidence.mjs` (Node, no dependencies, uses `gh`). Never hand-write an evidence page, branch or index:
 
 ```bash
-OWNER_REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-EVIDENCE_BRANCH="qa-evidence-{slug}"                 # slash-free: some raw URLs 404 on slashed refs
-DEFAULT_BRANCH=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
-
-# create the evidence branch if missing (branched from the default branch head)
-gh api "repos/${OWNER_REPO}/git/refs/heads/${EVIDENCE_BRANCH}" >/dev/null 2>&1 || {
-  SHA=$(gh api "repos/${OWNER_REPO}/git/refs/heads/${DEFAULT_BRANCH}" --jq .object.sha)
-  gh api -X POST "repos/${OWNER_REPO}/git/refs" -f ref="refs/heads/${EVIDENCE_BRANCH}" -f sha="$SHA" >/dev/null
-}
-
-# upload each image. An image-sized base64 string blows the shell arg limit, so it
-# must never touch a command line — write it to a temp file and let `jq --rawfile`
-# read it into the JSON body, which `gh api --input -` sends over stdin. Pass the
-# existing blob sha to overwrite on re-runs.
-BODY_IMAGES=""
-for img in <image-paths>; do
-  path="{slug}/$(basename "$img")"
-  base64 < "$img" | tr -d '\n' > /tmp/ev-content.b64            # portable across GNU/BSD; no newlines
-  existing=$(gh api "repos/${OWNER_REPO}/contents/${path}?ref=${EVIDENCE_BRANCH}" --jq .sha 2>/dev/null || true)
-  jq -n --rawfile c /tmp/ev-content.b64 --arg m "qa evidence {slug}" --arg b "$EVIDENCE_BRANCH" --arg s "$existing" \
-     'if $s == "" then {message:$m,branch:$b,content:$c} else {message:$m,branch:$b,content:$c,sha:$s} end' \
-     | gh api -X PUT "repos/${OWNER_REPO}/contents/${path}" --input - >/dev/null
-  url="https://raw.githubusercontent.com/${OWNER_REPO}/${EVIDENCE_BRANCH}/${path}"
-  BODY_IMAGES="${BODY_IMAGES}\n![$(basename "$img")](${url})"
-done
-
-# assemble the comment (caller's body + the image markdown) and post it
-{ cat <body-file>; printf "%b" "$BODY_IMAGES"; } | gh pr comment {prNumber} --body-file -
-gh pr view {prNumber} --json url --jq .url
+node .ai/trackers/github-qa-evidence.mjs publish --pr {prNumber} \
+  --title "<what was verified> ({slug})" \
+  [--intro-file <md>]          # context: how and where captured, verdict
+  [--captions <json>]          # {"<file name>": "<caption>"}; default caption = file name
+  --comment-file <body-file> \
+  [--replace]                  # start the page over instead of appending a round
+  <image-paths>
+# prints "page: <url>" and "comment: <url>"
+node .ai/trackers/github-qa-evidence.mjs check --pr {prNumber}   # exit 0 = every image embedded
 ```
 
-Fallbacks: for a **private** repo the raw URLs need auth and will not render — post the comment with the image links plus the local artifact paths and note that inline rendering is unavailable (a private-visibility limit), rather than failing. When even the evidence branch cannot be pushed (no write access), degrade to listing the artifact paths in the comment. Never store evidence on the change's own branch, and never force-push.
+It writes the images and a `README.md` (`## <caption>` + `![…](./file)` per image) to the history-free branch `qa-evidence-pr-{prNumber}` (one page per PR; never the change's own branch, never a force-push), then comments the body with a link to that page. GitHub renders the page with the viewer's own login, so it works in a private repo; in a public repo the comment also embeds the images, pinned to the page's commit. A re-run (the next QA round, a checkpoint) keeps earlier screenshots and appends a dated `## <date>, round N` section with its images under `round-N/`; `--replace` starts the page over. Name files in display order (`01-…png`). With no PR (an issue draft), pass `--slug {slug}` instead of `--pr` and no `--comment-file`: it prints the page URL to link from the issue.
+
+An older evidence branch of the same name that holds more than a page (a copy of the default branch, images in subfolders) is left alone and the page goes to `qa-evidence-pr-{prNumber}-page`; `node .ai/trackers/github-qa-evidence.mjs rebuild --branch <branch> [--dry-run]` turns such a branch into pages that embed its old images. Fallbacks: when the helper is missing (installed before it shipped), run `om-apply-upgrade-notes` to install it, and meanwhile post the comment with the local artifact paths; when the evidence branch cannot be pushed (no write access) or the helper fails, post the comment with the local artifact paths and its error line rather than failing the caller.
 
 #### assign-pr / unassign-pr
 Assignees live on the shared `/issues/` endpoint for PRs too — `{prNumber}` is the path segment.

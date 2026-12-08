@@ -132,7 +132,7 @@ Every skill in this collection checks, right after loading the config, for a rep
 
 3. **Ask the user (skip with `--defaults`).** Confirm validation; tracker (`github`, `linear`, `jira`, `gitlab`, `forgejo`, or custom); browser, labels/queue eligibility, QA gate and paths/docs using `references/interview-questions.md`. Offer only detected optional capabilities from `references/config-capabilities.md`.
 
-4. **Install the tracker descriptor.** Copy the shipped descriptor for the chosen tracker from this skill's `references/trackers/<tracker>.md` to `.ai/trackers/<tracker>.md` (create the directory). Rules:
+4. **Install the tracker descriptor.** Copy the shipped descriptor for the chosen tracker from this skill's `references/trackers/<tracker>.md` to `.ai/trackers/<tracker>.md`, and its `<tracker>-*.mjs` helpers (companion's too). Rules:
 
    - When `.ai/trackers/<tracker>.md` already exists, never overwrite it silently — the team may have extended it. Show a diff against the shipped version and ask whether to refresh, merge, or keep.
    - A split descriptor also installs its shipped code-host companion with the same protection. `linear` and `jira` require `.ai/trackers/github.md`; decide refresh/merge/keep separately for each file, and keep the selected issue provider in config.

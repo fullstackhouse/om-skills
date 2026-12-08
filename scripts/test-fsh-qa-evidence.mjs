@@ -1,0 +1,355 @@
+// FSH fork: tests for skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs,
+// the helper behind the GitHub descriptor's attach-image-evidence. Pure page logic first, then the
+// CLI end to end against a fake `gh` that keeps a tiny Git object store in a JSON file.
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  appendEvidenceRound,
+  captionFromFilename,
+  embedImageLinks,
+  evidenceBranchName,
+  findUnembedded,
+  isEvidencePage,
+  nextRoundDir,
+  planRebuild,
+  renderComment,
+  renderEvidencePage,
+  resolveLinkTarget,
+  selectEvidencePaths,
+} from '../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const SCRIPT = join(root, 'skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs')
+const REPO = 'owner/app'
+
+test('captions come from file names without step prefixes', () => {
+  assert.equal(captionFromFilename('step-03-sourcing-filter-applied.png'), 'Sourcing filter applied')
+  assert.equal(captionFromFilename('01-challenge.png'), 'Challenge')
+  assert.equal(captionFromFilename('profile_security_empty.jpg'), 'Profile security empty')
+})
+
+test('one page per PR; a slug only names pages that belong to no PR', () => {
+  assert.equal(evidenceBranchName({ pr: '12' }), 'qa-evidence-pr-12')
+  assert.equal(evidenceBranchName({ pr: '12', slug: 'checkpoint-3' }), 'qa-evidence-pr-12')
+  assert.equal(evidenceBranchName({ slug: 'issue-draft-7' }), 'qa-evidence-issue-draft-7')
+  for (const bad of [{ pr: '0' }, { pr: '1; rm' }, { slug: '../x' }, { slug: 'a/b' }, {}]) {
+    assert.throws(() => evidenceBranchName(bad), undefined, JSON.stringify(bad))
+  }
+})
+
+test('only README.md and images at the root or in round-N/ make an evidence page', () => {
+  assert.ok(isEvidencePage(['README.md', '01-a.png', 'round-2/01-a.png']))
+  assert.ok(!isEvidencePage(['README.md', 'package.json']))
+  assert.ok(!isEvidencePage(['README.md', 'pr-5/a.png']))
+  assert.ok(!isEvidencePage(['README.md', 'src/app.ts', 'a.png']))
+})
+
+test('a published page embeds every image under its caption', () => {
+  const page = renderEvidencePage({
+    title: 'PR #1 screenshots',
+    intro: 'Captured by Playwright.',
+    images: [{ file: 'a.png', caption: 'Login' }, { file: 'b.png', caption: 'Locked' }],
+  })
+  assert.equal(page, '# PR #1 screenshots\n\nCaptured by Playwright.\n\n## Login\n\n![Login](./a.png)\n\n## Locked\n\n![Locked](./b.png)\n')
+  assert.deepEqual(findUnembedded({ images: ['a.png', 'b.png'], markdown: new Map([['README.md', page]]), repoSlug: REPO }), [])
+})
+
+test('the comment links the page and embeds images only when given', () => {
+  assert.equal(renderComment({ body: 'QA passed.\n\n', pageUrl: 'https://x/p' }), 'QA passed.\n\n**[Open the screenshots](https://x/p)**\n')
+  assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ caption: 'Login', url: 'https://raw/x.png' }] }), /\n\n!\[Login\]\(https:\/\/raw\/x\.png\)\n$/)
+})
+
+test('link targets resolve relative paths and links into the same repo', () => {
+  assert.equal(resolveLinkTarget('./shots/a.png?raw=true', 'pr-1/README.md', REPO), 'pr-1/shots/a.png')
+  assert.equal(resolveLinkTarget('https://github.com/owner/app/blob/qa-evidence-pr-1/pr-1/a.png?raw=true', 'README.md', REPO), 'pr-1/a.png')
+  assert.equal(resolveLinkTarget('https://raw.githubusercontent.com/owner/app/qa-evidence-pr-1/a.png', 'README.md', REPO), 'a.png')
+  assert.equal(resolveLinkTarget('https://example.com/a.png', 'README.md', REPO), null)
+  assert.equal(resolveLinkTarget('%E0%A4%A.png', 'README.md', REPO), null)
+})
+
+test('a table of image links is kept verbatim and followed by one embedded section per row', () => {
+  const table = [
+    '| Screen | Result | File |',
+    '|---|---|---|',
+    '| Login challenge | pass | [login.png](login.png) |',
+    '| Locked | pass | [locked.png](./locked.png) |',
+  ]
+  const markdown = ['# Evidence', '', 'Intro stays.', '', ...table, '', 'Footer stays.'].join('\n')
+  const imageSet = new Set(['login.png', 'locked.png'])
+  const converted = embedImageLinks(markdown, 'README.md', REPO, imageSet)
+  assert.ok(converted.includes(table.join('\n')))
+  assert.match(converted, /Intro stays\./)
+  assert.match(converted, /Footer stays\./)
+  assert.match(converted, /## Login challenge\n\n!\[Login challenge\]\(\.\/login\.png\)/)
+  assert.match(converted, /## Locked\n\n!\[Locked\]\(\.\/locked\.png\)/)
+  assert.deepEqual(findUnembedded({ images: [...imageSet], markdown: new Map([['README.md', converted]]), repoSlug: REPO }), [])
+})
+
+test('inline links with a description keep the text and embed the image after it', () => {
+  const converted = embedImageLinks('- [Empty state](shots/empty.png)\n- [shots/full.png](shots/full.png)', 'README.md', REPO, new Set(['shots/empty.png', 'shots/full.png']))
+  assert.match(converted, /Empty state\n\n!\[Empty state\]\(\.\/shots\/empty\.png\)/)
+  assert.match(converted, /!\[Full\]\(\.\/shots\/full\.png\)/)
+})
+
+test('tables without image links and non-image links are left alone', () => {
+  const markdown = '| a | b |\n|---|---|\n| [doc](notes.md) | 1 |\n\nSee [spec](https://example.com).'
+  assert.equal(embedImageLinks(markdown, 'README.md', REPO, new Set(['x.png'])), markdown)
+})
+
+test('rebuild converts links and writes an index for screenshots no page mentions', () => {
+  const updated = planRebuild({
+    images: ['pr-2/a.png', 'pr-2/b.png', 'loose/c.png'],
+    markdown: new Map([['pr-2/README.md', '# PR 2\n\n- [a.png](a.png)\n']]),
+    repoSlug: REPO,
+    title: 'qa-evidence-pr-2 screenshots',
+  })
+  assert.deepEqual([...updated.keys()].sort(), ['loose/README.md', 'pr-2/README.md'])
+  assert.match(updated.get('pr-2/README.md'), /!\[A\]\(\.\/a\.png\)/)
+  assert.match(updated.get('pr-2/README.md'), /## B\n\n!\[B\]\(\.\/b\.png\)/)
+  assert.match(updated.get('loose/README.md'), /^# qa-evidence-pr-2 screenshots\n\n## C\n\n!\[C\]\(\.\/c\.png\)/)
+})
+
+test('rebuild of a conforming page changes nothing', () => {
+  const page = renderEvidencePage({ title: 't', intro: '', images: [{ file: 'a.png', caption: 'A' }] })
+  assert.equal(planRebuild({ images: ['a.png'], markdown: new Map([['README.md', page]]), repoSlug: REPO, title: 't' }).size, 0)
+})
+
+test('the detector reports images that are only linked or not mentioned', () => {
+  const markdown = new Map([['README.md', '[a.png](a.png)\n\n<img src="./b.png" width="400">']])
+  assert.deepEqual(findUnembedded({ images: ['a.png', 'b.png', 'c.png'], markdown, repoSlug: REPO }), ['a.png', 'c.png'])
+})
+
+test('step numbers prefix the section and image columns label each image, including empty ones', () => {
+  const markdown = [
+    '## Scenario',
+    '',
+    '| # | Step | Before | After |',
+    '|---|---|---|---|',
+    '| 1 | Open Products | [01.png](before/01.png) | [filtered empty](after/01.png); undo → [all back](after/01b.png) |',
+    '| 2 | Search | — | [02.png](after/02.png) |',
+  ].join('\n')
+  const converted = embedImageLinks(markdown, 'pr-1/README.md', REPO, new Set(['pr-1/before/01.png', 'pr-1/after/01.png', 'pr-1/after/01b.png', 'pr-1/after/02.png']))
+  assert.match(converted, /\| 2 \| Search \| — \|/)
+  assert.match(converted, /### 1\. Open Products\n\n\*\*Before\*\*\n\n!\[Before\]\(\.\/before\/01\.png\)\n\n\*\*After\*\* — filtered empty\n\n!\[filtered empty\]\(\.\/after\/01\.png\)\n\n\*\*After\*\* — all back\n\n!\[all back\]\(\.\/after\/01b\.png\)/)
+  assert.match(converted, /### 2\. Search\n\n\*\*Before:\*\* —\n\n\*\*After\*\*\n\n!\[After\]\(\.\/after\/02\.png\)/)
+})
+
+test('with shared history only the files the branch added are evidence', () => {
+  const selected = selectEvidencePaths({ branchPaths: ['README.md', 'pr-1/a.png', 'pr-1/README.md'], addedPaths: new Set(['pr-1/a.png', 'pr-1/README.md']), defaultPaths: new Set() })
+  assert.deepEqual(selected, ['pr-1/a.png', 'pr-1/README.md'])
+})
+
+test('without shared history a repo copy yields only new paths and pages beside new screenshots', () => {
+  const defaultPaths = new Set(['README.md', 'docs/guide.md', 'docs/shot.png', 'package.json'])
+  const copy = selectEvidencePaths({ branchPaths: ['README.md', 'docs/guide.md', 'docs/shot.png', 'package.json', 'qa/pr-1.png'], addedPaths: null, defaultPaths })
+  assert.deepEqual(copy, ['qa/pr-1.png'])
+  const pure = selectEvidencePaths({ branchPaths: ['README.md', 'a.png'], addedPaths: null, defaultPaths })
+  assert.deepEqual(pure, ['README.md', 'a.png'])
+})
+
+test('a second QA round appends a dated section and keeps the first round embedded', () => {
+  const first = renderEvidencePage({ title: 'PR #1 screenshots', intro: '', images: [{ file: '01-list.png', caption: 'List' }] })
+  const dir = nextRoundDir(['README.md', '01-list.png'])
+  assert.equal(dir, 'round-2')
+  const page = appendEvidenceRound(first, { heading: '2026-11-30, round 2', intro: 'After review fixes.', dir, images: [{ file: '01-list.png', caption: 'List again' }] })
+  assert.ok(page.startsWith(first.trimEnd()))
+  assert.match(page, /\n\n## 2026-11-30, round 2\n\nAfter review fixes\.\n\n### List again\n\n!\[List again\]\(\.\/round-2\/01-list\.png\)\n$/)
+  const markdown = new Map([['README.md', page]])
+  assert.deepEqual(findUnembedded({ images: ['01-list.png', 'round-2/01-list.png'], markdown, repoSlug: REPO }), [])
+  assert.equal(planRebuild({ images: ['01-list.png', 'round-2/01-list.png'], markdown, repoSlug: REPO, title: 't' }).size, 0)
+})
+
+test('round directories count up past the existing ones', () => {
+  assert.equal(nextRoundDir(['README.md', 'a.png', 'round-2/a.png', 'round-3/a.png']), 'round-4')
+})
+
+// --- The CLI end to end, against a fake gh ---------------------------------------------------
+
+const FAKE_GH = `#!/usr/bin/env node
+const fs = require('node:fs')
+const crypto = require('node:crypto')
+const file = process.env.FAKE_GH_STATE
+const s = JSON.parse(fs.readFileSync(file, 'utf8'))
+const save = () => fs.writeFileSync(file, JSON.stringify(s))
+const args = process.argv.slice(2)
+const input = () => fs.readFileSync(0, 'utf8')
+const out = (value) => { process.stdout.write(JSON.stringify(value)); save() }
+const fail = (message) => { process.stderr.write(message); save(); process.exit(1) }
+const id = (value) => crypto.createHash('sha1').update(JSON.stringify(value)).digest('hex')
+s.calls.push(args.slice(0, 4).join(' '))
+if (args[0] === 'pr' && args[1] === 'comment') {
+  s.comments.push({ pr: args[2], body: input() })
+  process.stdout.write('https://github.com/' + s.repo + '/pull/' + args[2] + '#issuecomment-' + s.comments.length + '\\n')
+  save()
+} else if (args[0] === 'api') {
+  const method = args[2]
+  const [endpoint, query] = args[3].split('?')
+  const base = 'repos/' + s.repo
+  if (!endpoint.startsWith(base)) fail('wrong repo ' + endpoint)
+  const rest = endpoint.slice(base.length)
+  const body = args.includes('--input') ? JSON.parse(input()) : undefined
+  let m
+  if (rest === '' && method === 'GET') out({ default_branch: 'main', private: s.private })
+  else if ((m = rest.match(/^\\/git\\/ref\\/heads\\/(.+)$/)) && method === 'GET') s.refs[m[1]] ? out({ object: { sha: s.refs[m[1]] } }) : fail('Not Found')
+  else if ((m = rest.match(/^\\/git\\/trees\\/(.+)$/)) && method === 'GET') {
+    const commit = s.commits[s.refs[m[1]] ?? m[1]]
+    const tree = s.trees[commit ? commit.tree : m[1]]
+    tree ? out({ truncated: false, tree: Object.entries(tree).map(([path, sha]) => ({ path, sha, type: 'blob' })) }) : fail('Not Found')
+  } else if ((m = rest.match(/^\\/git\\/blobs\\/(.+)$/)) && method === 'GET') out({ content: s.blobs[m[1]], encoding: 'base64' })
+  else if (rest === '/git/blobs' && method === 'POST') { const sha = id(body.content); s.blobs[sha] = body.content; out({ sha }) }
+  else if (rest === '/git/trees' && method === 'POST') {
+    const tree = { ...(body.base_tree ? s.trees[body.base_tree] : {}) }
+    for (const entry of body.tree) tree[entry.path] = entry.sha
+    const sha = id(tree); s.trees[sha] = tree; out({ sha })
+  } else if (rest === '/git/commits' && method === 'POST') { const sha = id(body); s.commits[sha] = body; out({ sha }) }
+  else if ((m = rest.match(/^\\/git\\/commits\\/(.+)$/)) && method === 'GET') out({ tree: { sha: s.commits[m[1]].tree } })
+  else if (rest === '/git/refs' && method === 'POST') {
+    const name = body.ref.replace('refs/heads/', '')
+    if (s.refs[name]) fail('Reference already exists')
+    s.refs[name] = body.sha; out({})
+  } else if ((m = rest.match(/^\\/git\\/refs\\/heads\\/(.+)$/)) && method === 'PATCH') {
+    if (!body.force && !s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('Update is not a fast forward')
+    s.refs[m[1]] = body.sha; out({})
+  } else if (rest.startsWith('/compare/')) fail('No common ancestor')
+  else fail('unhandled ' + method + ' ' + endpoint)
+} else fail('unhandled ' + args.join(' '))
+`
+
+function sandbox({ isPrivate = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'fsh-qa-evidence-'))
+  writeFileSync(join(dir, 'gh'), FAKE_GH)
+  chmodSync(join(dir, 'gh'), 0o755)
+  const state = join(dir, 'state.json')
+  const mainTree = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==' }
+  writeFileSync(state, JSON.stringify({
+    repo: REPO, private: isPrivate, calls: [], comments: [], blobs: {},
+    trees: { t0: mainTree }, commits: { c0: { tree: 't0', parents: [] } }, refs: { main: 'c0' },
+  }))
+  for (const name of ['01-login.png', '02-locked.png']) writeFileSync(join(dir, name), `png ${name}`)
+  writeFileSync(join(dir, 'comment.md'), '🤖 `om-auto-qa-pr` — evidence\n\nQA passed.\n')
+  const run = (...args) => spawnSync(process.execPath, [SCRIPT, '--repo', REPO, ...args], {
+    cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_GH_STATE: state },
+  })
+  const read = () => JSON.parse(readFileSync(state, 'utf8'))
+  const tree = (branch) => { const s = read(); return s.trees[s.commits[s.refs[branch]].tree] }
+  const text = (branch, path) => Buffer.from(read().blobs[tree(branch)[path]], 'base64').toString('utf8')
+  return { dir, run, read, tree, text, done: () => rmSync(dir, { recursive: true, force: true }) }
+}
+
+test('publish writes a history-free page, comments a link, and appends later rounds', () => {
+  const box = sandbox()
+  try {
+    const first = box.run('publish', '--pr', '7', '--comment-file', 'comment.md', '01-login.png', '02-locked.png')
+    assert.equal(first.status, 0, first.stderr)
+    assert.equal(first.stdout, 'page: https://github.com/owner/app/blob/qa-evidence-pr-7/README.md\ncomment: https://github.com/owner/app/pull/7#issuecomment-1\n')
+    let state = box.read()
+    assert.deepEqual(state.commits[state.refs['qa-evidence-pr-7']].parents, [], 'the page starts with a root commit, not a copy of the repo')
+    assert.deepEqual(Object.keys(box.tree('qa-evidence-pr-7')).sort(), ['01-login.png', '02-locked.png', 'README.md'])
+    assert.equal(box.text('qa-evidence-pr-7', 'README.md'), '# PR #7 screenshots\n\n## Login\n\n![Login](./01-login.png)\n\n## Locked\n\n![Locked](./02-locked.png)\n')
+    assert.equal(state.comments[0].pr, '7')
+    assert.match(state.comments[0].body, /QA passed\.\n\n\*\*\[Open the screenshots\]\(https:\/\/github\.com\/owner\/app\/blob\/qa-evidence-pr-7\/README\.md\)\*\*\n$/)
+    assert.doesNotMatch(state.comments[0].body, /raw\.githubusercontent/, 'a private repo gets no raw image URLs')
+
+    const second = box.run('publish', '--pr', '7', '--title', 'after fixes', '01-login.png')
+    assert.equal(second.status, 0, second.stderr)
+    state = box.read()
+    const head = state.refs['qa-evidence-pr-7']
+    assert.equal(state.commits[head].parents.length, 1, 'a later round moves the page forward, never force-pushes')
+    assert.ok(box.tree('qa-evidence-pr-7')['round-2/01-login.png'], 'round 2 lands in its own directory')
+    assert.match(box.text('qa-evidence-pr-7', 'README.md'), /^# PR #7 screenshots\n[\s\S]*\n## \d{4}-\d{2}-\d{2}, round 2 — after fixes\n\n### Login\n\n!\[Login\]\(\.\/round-2\/01-login\.png\)\n$/)
+    assert.equal(state.comments.length, 1, 'no comment without --comment-file')
+
+    const check = box.run('check', '--pr', '7')
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /qa-evidence-pr-7: ok \(3 screenshots embedded\)/)
+
+    const replaced = box.run('publish', '--pr', '7', '--replace', '02-locked.png')
+    assert.equal(replaced.status, 0, replaced.stderr)
+    assert.deepEqual(Object.keys(box.tree('qa-evidence-pr-7')).sort(), ['02-locked.png', 'README.md'])
+    assert.deepEqual(box.read().commits[box.read().refs['qa-evidence-pr-7']].parents, [head], '--replace starts the page over on top of the old one')
+  } finally {
+    box.done()
+  }
+})
+
+test('a public repo also embeds the images in the comment, pinned to the commit', () => {
+  const box = sandbox({ isPrivate: false })
+  try {
+    const result = box.run('publish', '--pr', '3', '--comment-file', 'comment.md', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    const state = box.read()
+    const commit = state.refs['qa-evidence-pr-3']
+    assert.match(state.comments[0].body, new RegExp(`!\\[Login\\]\\(https://raw\\.githubusercontent\\.com/owner/app/${commit}/01-login\\.png\\)`))
+  } finally {
+    box.done()
+  }
+})
+
+test('an older branch that is more than a page is left alone; the page moves to <name>-page', () => {
+  const box = sandbox()
+  try {
+    const state = box.read()
+    state.trees.t1 = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==', 'pr-9/a.png': 'eA==' }
+    state.commits.c1 = { tree: 't1', parents: ['c0'] }
+    state.refs['qa-evidence-pr-9'] = 'c1'
+    writeFileSync(join(box.dir, 'state.json'), JSON.stringify(state))
+    const legacy = box.run('check', '--branch', 'qa-evidence-pr-9')
+    assert.equal(legacy.status, 1, 'an old branch that only stores the image fails the check')
+    assert.match(legacy.stderr, /1 of 1 screenshots are not embedded inline:\n {2}pr-9\/a\.png\nFix: node \.ai\/trackers\/github-qa-evidence\.mjs rebuild --branch qa-evidence-pr-9/)
+    const result = box.run('publish', '--pr', '9', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, 'page: https://github.com/owner/app/blob/qa-evidence-pr-9-page/README.md\n')
+    assert.equal(box.read().refs['qa-evidence-pr-9'], 'c1', 'the old branch is not touched')
+    assert.deepEqual(Object.keys(box.tree('qa-evidence-pr-9-page')).sort(), ['01-login.png', 'README.md'])
+    assert.equal(box.run('publish', '--pr', '9', '02-locked.png').status, 0)
+    assert.ok(box.tree('qa-evidence-pr-9-page')['round-2/02-locked.png'], 'the next round finds the -page branch again')
+    const check = box.run('check', '--pr', '9')
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /qa-evidence-pr-9-page: ok \(2 screenshots embedded\)/)
+  } finally {
+    box.done()
+  }
+})
+
+test('a slug publishes a page for no PR, and bad input never reaches gh', () => {
+  const box = sandbox()
+  try {
+    const result = box.run('publish', '--slug', 'issue-draft', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, 'page: https://github.com/owner/app/blob/qa-evidence-issue-draft/README.md\n')
+    const before = box.read().calls.length
+    for (const args of [
+      ['publish', '--slug', '../x', '01-login.png'],
+      ['publish', '--pr', '7'],
+      ['publish', '--pr', '7', 'comment.md'],
+      ['publish', '--slug', 'x', '--comment-file', 'comment.md', '01-login.png'],
+    ]) {
+      const bad = box.run(...args)
+      assert.equal(bad.status, 1, `${args.join(' ')} must fail`)
+    }
+    assert.ok(box.read().calls.slice(before).every((call) => !/POST|PATCH/.test(call)), 'rejected input writes nothing')
+  } finally {
+    box.done()
+  }
+})
+
+test('the GitHub descriptors run the helper and the installers ship it', () => {
+  const read = (path) => readFileSync(join(root, path), 'utf8')
+  for (const path of ['skills/om-setup-agent-pipeline/references/trackers/github.md', '.ai/trackers/github.md']) {
+    const section = read(path).match(/#### attach-image-evidence\n[\s\S]*?(?=\n#### )/)?.[0]
+    assert.ok(section, `${path}: attach-image-evidence not found`)
+    assert.match(section, /^node \.ai\/trackers\/github-qa-evidence\.mjs publish --pr \{prNumber\}/m, `${path}: publishes through the helper`)
+    assert.doesNotMatch(section, /raw\.githubusercontent\.com\/\$\{OWNER_REPO\}|inline rendering is unavailable/, `${path}: the private-repo fallback is gone`)
+  }
+  assert.equal(realpathSync(join(root, '.ai/trackers/github-qa-evidence.mjs')), realpathSync(SCRIPT), "this repo's own descriptor runs the shipped helper")
+  assert.match(read('skills/om-setup-agent-pipeline/SKILL.md'), /`\.ai\/trackers\/<tracker>\.md`, and its `<tracker>-\*\.mjs` helpers/, 'setup installs the helper with the descriptor')
+  assert.match(read('skills/om-apply-upgrade-notes/SKILL.md'), /\*\*Helper scripts\*\* shipped beside a descriptor/, 'upgrades install the helper')
+  assert.match(read('UPGRADE_NOTES.md'), /\| `\.ai\/trackers\/github-qa-evidence\.mjs`/, 'UPGRADE_NOTES lists the helper as an installed artifact')
+  assert.doesNotMatch(readFileSync(SCRIPT, 'utf8'), /\byarn\b|\bnpm (run|exec)\b|from ['"](?!node:|\.)/, 'the helper runs with node alone')
+})

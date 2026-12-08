@@ -53,6 +53,13 @@ as an ordinary PR.
   sets `"preview": { "descriptor": ".ai/previews/<name>.md" }` in `.ai/agentic.config.json` and
   commits that descriptor. It implements **preview-url**, **wait-preview**, **login** and **roles**.
   QA then skips the local boot and drives the preview. Spec: `skills/om-auto-qa-pr/references/fsh-preview-env.md`.
+- **Image evidence that renders in private repositories** (GitHub descriptor,
+  **attach-image-evidence**). Images embedded in a comment only render in a public repository, so
+  the operation now runs `.ai/trackers/github-qa-evidence.mjs` (shipped as
+  `skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs`, installed beside the
+  descriptor). It writes the images and an embedding `README.md` to a history-free
+  `qa-evidence-pr-<n>` branch and comments a link to it; later rounds append. Public repositories
+  also get the images inline. Tests: `scripts/test-fsh-qa-evidence.mjs`, run by `test-fsh-fixes.mjs`.
 - **Review-first gate counts every recorded review** (`om-auto-qa-pr` step 3). A PR in
   `merge-queue`, or a write-access author's own PR whose current head carries their verdict as a
   COMMENTED review (GitHub refuses approve and request-changes from the author), is already
