@@ -71,7 +71,9 @@ publication and merge decisions with the buddy.
 Before turning the mode on, check two things:
 
 - **`LABELS_ENABLED=false`.** Labels are the buddy's state machine, so the mode cannot
-  work. Run the normal chain and report `Automerge: unavailable (labels disabled)`.
+  work, and the claim needs the `in-progress` label (`references/rules.md`), so the normal
+  chain cannot run either. Do none of the work that needs the claim and report
+  `Automerge: unavailable (labels disabled)` and that claiming needs labels on.
 - **The issue or PR carries a human hold** (`do-not-merge`, `blocked`, `qa-failed`,
   `automerge-blocked`). Run the normal chain. Keep the hold, do not apply the automerge
   labels, and report `Automerge: declined — {hold label}`. Never remove a hold label

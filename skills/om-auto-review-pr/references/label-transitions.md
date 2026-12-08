@@ -12,6 +12,8 @@ PIPELINE_LABELS="review changes-requested qa qa-failed merge-queue blocked do-no
 
 When `LABELS_ENABLED` is not `true`, the guard skips the pipeline label change (log that labels are disabled in config).
 
+Because the helper clears every other pipeline label, never call it over a hard hold (`qa-failed`, `blocked`, `do-not-merge`, active `qa`): run the check in `references/fsh-pipeline-hold.md` first.
+
 The helper:
 
 - adds `newLabel`
@@ -66,6 +68,6 @@ Exactly **one** marker-idempotent comment from this skill per PR describes the w
 - 🟡 `risk-medium` — {why this risk, one full sentence}.
 ```
 
-Suggested per-line reasons: `review` — "this PR is ready for code review"; `changes-requested` — "review found actionable issues: {short list}"; `merge-queue` (no QA required) — "the required review gates passed and QA is not required (or `qa-approved` is already present)"; `blocked` — "progress depends on an external blocker: {which}"; `do-not-merge` — "this PR must not merge yet: {why}". Write them as full sentences with the concrete reason — never bare labels.
+Suggested per-line reasons: `review` — "this PR is ready for code review"; `changes-requested` — "review found actionable issues: {short list}"; `merge-queue` (no QA required) — "the required review gates passed and QA is not required (or `qa-approved` is already present)"; `blocked` — "progress depends on an external blocker: {which}"; `do-not-merge` — "this PR must not merge yet: {why}"; a kept `qa-failed` — "QA failed; this review does not clear it — a human does, after a QA re-test". Write them as full sentences with the concrete reason — never bare labels.
 
 Label emoji map (decoration only — parsers key on the backticked label text): 🔍 `review` · ❌ `changes-requested` / `qa-failed` · 🧪 `qa` / `needs-qa` · 🚀 `merge-queue` · ⛔ `blocked` / `do-not-merge` · 🐛 `bug` · ✨ `feature` · ♻️ `refactor` · 🔒 `security` · 📦 `dependencies` · 📚 `documentation` · ⏭️ `skip-qa` · ✅ `qa-approved` · 📸 `qa-self-verified` · 🔥 `priority-extreme` · 🔺 `priority-high` · 🔹 `priority-medium` · 🔽 `priority-low` · ⚠️ `risk-high` · 🟡 `risk-medium` · 🟢 `risk-low` · 🤖 `in-progress` · ⏱️ `ci-monitoring`.

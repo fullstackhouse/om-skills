@@ -171,7 +171,7 @@ Stop the loop and go to step 5 when **all** hold:
 Stop early — without declaring merge-ready — when `--max-iterations` is reached or a
 genuine blocker remains (an unresolvable conflict, a real failure the fix for which
 is out of scope, a design objection from review). In that case leave the PR in the
-honest pipeline state (`changes-requested` or `blocked`), do not file it as
+honest pipeline state (`changes-requested`; `blocked` is a human's), do not file it as
 merge-ready, and report the specific blocker so a human or a later run can take it.
 
 ## Convergence guardrails
