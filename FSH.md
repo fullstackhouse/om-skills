@@ -15,6 +15,13 @@ repo pinned upstream at a different point, or floated on upstream `main` with no
 - **In the `fsh` plugin** (`fullstackhouse/skills`): FSH's own delivery skills (`fsh:deliver`,
   `fsh:review-loop`, …). They call `om-*` skills by name where useful.
 
+**Every generic delivery rule has one home: here.** A rule about how any agent plans, checks,
+reviews, QAs or merges a PR, true in any repo, lives in the skill that enforces it as
+`references/fsh-<topic>.md` (copied into each other skill that needs it, per the Cross-skill
+contract). The `fsh` plugin keeps only its own approval, deploy and confidentiality policy, and
+points to these files by name instead of restating them. A plugin change that restates a rule
+from here belongs here instead.
+
 ## Keeping merges cheap
 
 Upstream moves fast (about a dozen commits a week). Every FSH change is a merge conflict waiting to
@@ -49,6 +56,12 @@ as an ordinary PR.
 
 ## FSH additions
 
+- **One rerun per suspected CI flake** (`om-auto-fix-pr`). The same failure twice is not a
+  flake, and nothing may go green by weakening, skipping or retrying a test, or by raising a
+  timeout. Spec: `skills/om-auto-fix-pr/references/fsh-flake-rerun.md`.
+- **A recurring CI failure means the diagnosis is wrong** (`om-auto-fix-pr`). The second
+  identical failure after a fix means re-diagnosing from scratch; the third stops that job with
+  every hypothesis tried. Spec: `skills/om-auto-fix-pr/references/fsh-recurring-ci-failure.md`.
 - **QA against a deployed PR preview** (`om-auto-qa-pr`). A repo whose PRs get preview deployments
   sets `"preview": { "descriptor": ".ai/previews/<name>.md" }` in `.ai/agentic.config.json` and
   commits that descriptor. It implements **preview-url**, **wait-preview**, **login** and **roles**.
