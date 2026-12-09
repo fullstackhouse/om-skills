@@ -144,6 +144,7 @@ When reviewing, pay special attention to:
 9. **Permission-gated logic**: enforcement lives server-side; the UI merely reflects it.
 10. **Dependency changes**: necessity, health, license, lockfile consistency, no major upgrades silently bundled with feature work.
 11. **Values the clock alone changes** (FSH): a stored value that goes stale with time alone (an expiry passing, a date ending, a session passing a limit) with nothing scheduled to rewrite it, so lists, filters and totals read it stale until some unrelated write, is a **major**. Ask for a scheduled recompute, named in the module's agent docs, or for the value to be computed at read time from stored columns.
+12. **Instance or class** (FSH): for each fix, grep for the pattern it fixes. A diff that fixes one instance of a pattern with N other occurrences, or works around in app code a gap that a shared package or the platform owns, is a **major**: `generalize: N other places (<two or three file:line>)` or `belongs in <owner>`, with the grep that gives the count. E.g. a padding hand-tuned on one button that 41 others repeat; a filter whose options one page loads by hand where the shared field type should load them. Not a finding when the siblings are deliberately different or the class has one member. Report the count and the owner, not a list of edits; the maintainer picks instance or class.
 
 ## Rules
 
