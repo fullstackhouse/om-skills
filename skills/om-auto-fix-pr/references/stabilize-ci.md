@@ -100,6 +100,7 @@ Per iteration:
      treat that as "failed again": record the failure as an unconfirmed flake with
      the link, change no code for it, and leave the check for a human to re-run
      from the link — report it as the remaining blocker if it gates the merge.
+     Same failure twice, and no retries/timeouts/skips: `references/fsh-flake-rerun.md`.
    - **Infra / out of scope** — runner outages, missing secrets, base branch already
      broken (verify by checking whether the same check fails on `origin/$TARGET_BRANCH`
      via **list-runs** on the base branch). These are blockers, not fixables, except an individual failure freshly proven waivable under the explicit orchestrated baseline opt-in —
