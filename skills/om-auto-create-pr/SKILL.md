@@ -57,6 +57,8 @@ A previous skill may already have opened a PR for this work (e.g. `om-auto-write
 
 3. **Triage the task before coding.** Read the repository's agent instructions and contributing docs (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, or equivalents), docs covering the affected area, and any existing design/architecture notes for it. Then reduce the brief to: goal in one sentence; affected areas; smallest safe scope that delivers the goal; explicit **Non-goals** you will not touch. If the task is ambiguous, infer intent from code, tests, and docs first; ask the user only when a wrong assumption would force a rewrite.
 
+   **Design before code (FSH):** when the work changes a screen's design and no signed-off design covers it, stop here with `⚠ NEEDS HUMAN CONFIRMATION` and name the repository's design step — `references/fsh-design-first.md`.
+
 4. **Draft the execution plan.** Create a lightweight execution plan (NOT a full architectural design doc): Goal, Scope, Implementation Plan broken into Phases and Steps, Risks (brief), `Source doc: {path}` when a repo design doc drives the run, and a mandatory **Progress** section at the end, formatted exactly as follows so `om-auto-continue-pr` can parse it:
 
    ```markdown
