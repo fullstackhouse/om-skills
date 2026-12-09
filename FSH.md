@@ -20,7 +20,8 @@ reviews, QAs or merges a PR, true in any repo, lives in the skill that enforces 
 `references/fsh-<topic>.md` (copied into each other skill that needs it, per the Cross-skill
 contract). The `fsh` plugin keeps only its own approval, deploy and confidentiality policy, and
 points to these files by name instead of restating them. A plugin change that restates a rule
-from here belongs here instead.
+from here belongs here instead. The plugin reads these files by path, so renaming or removing a
+`references/fsh-*.md` file needs a matching plugin change in the same release.
 
 ## Keeping merges cheap
 
