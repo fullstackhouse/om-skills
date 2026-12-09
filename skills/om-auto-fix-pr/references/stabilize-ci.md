@@ -123,9 +123,8 @@ Per iteration:
 7. **Wait for CI — bounded**: **watch-run** on the new runs (or poll
    **get-pr-checks**) until they settle, for at most `CI_MAX_WAIT_MINUTES`
    (`ci.maxWaitMinutes`, default 40). Green → done. Still failing → next iteration
-   with the new evidence. A check that fails the same way twice after a targeted fix
-   means the diagnosis is wrong — re-diagnose from scratch instead of stacking
-   guesses. Budget exhausted with checks still running → take the bail-out path in
+   with the new evidence. A check that keeps failing the same way: follow
+   `references/fsh-recurring-ci-failure.md`. Budget exhausted with checks still running → take the bail-out path in
    `references/ci-followup.md`: stop waiting, run `validation.commands` locally as
    this run's evidence, post it with the still-pending check names and the explicit
    statement that no further follow-up will come from this agent, drop
@@ -182,7 +181,5 @@ merge-ready, and report the specific blocker so a human or a later run can take 
 - Watch for a fix that regresses another stage (a review fix that breaks CI, a CI
   fix that breaks the UI). The ordered re-run each cycle catches it; if two stages
   keep undoing each other, stop and report the tension rather than thrashing.
-- CI fixes are minimal and evidence-based; a fix that does not change the failure
-  signature on the next run means the diagnosis was wrong — re-diagnose, do not
-  stack guesses. Failures that also occur on the base branch are out of scope —
-  report them, never fix unrelated base breakage from this branch.
+- CI fixes are minimal and evidence-based; a failure that keeps its signature after
+  a fix: `references/fsh-recurring-ci-failure.md`.
