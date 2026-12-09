@@ -102,6 +102,9 @@ as an ordinary PR.
   Spec: `skills/om-spec-writing/references/fsh-how-it-works.md`.
 - **Values the clock alone changes** (`om-code-review` heuristic 11). A stored value that goes
   stale with time alone, with nothing scheduled to rewrite it, is a major finding.
+- **Instance or class** (`om-code-review` heuristic 12). A fix for one instance of a pattern that
+  recurs elsewhere, or an app-code workaround for a gap a shared package owns, is a major finding
+  that gives the sibling count or the owner.
 - **Entrypoint lessons** (`om-prepare-test-env`). Ask once whether to run managed or boot once
   (managed when unattended); detach the long-lived owner with `nohup` plus a new session (`setsid`,
   or Perl's on macOS) and tear down its process group; verify the rebuild in before/after QA;
