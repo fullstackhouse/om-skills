@@ -1,13 +1,14 @@
 # Design before code (FSH)
 
-A change that adds or changes a screen needs its design agreed before any code exists. Building first
+A change to a screen's design needs its design agreed before any code exists. Building first
 and designing after means the code is redone once the design is settled.
 
 ## Check (step 3, before the plan)
 
-The work **touches a screen** when it adds a page, panel, dialog or menu entry, or changes what a
-user sees or clicks on an existing one: layout, fields, columns, actions, navigation, states.
-Backend-only, API-only, CLI, CI and docs work does not.
+The work **changes a screen's design** when it adds a page, panel or dialog, adds or moves a menu
+entry, or changes a screen's layout, flow, fields, columns or actions. Fixes and polish within the
+existing design (a bug, spacing, an icon, copy, a state that matches the design) do not, and neither
+does backend-only, API-only, CLI, CI or docs work.
 
 The screen is **covered** when a signed-off design for it already exists:
 

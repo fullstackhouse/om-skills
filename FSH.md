@@ -107,7 +107,7 @@ as an ordinary PR.
   or Perl's on macOS) and tear down its process group; verify the rebuild in before/after QA;
   make the lock a file (`owner.json`) inside the lock directory; and four smaller traps.
   Spec: `skills/om-prepare-test-env/references/fsh-entrypoint-lessons.md`.
-- **Design before code** (`om-auto-create-pr` step 3). Work that adds or changes a screen with no
+- **Design before code** (`om-auto-create-pr` step 3). Work that changes a screen's design with no
   signed-off design covering it (an accepted `Prototype:` or `Atlas:` line in the driving spec, or an
   approved design linked from the brief) stops before the plan with `⚠ NEEDS HUMAN CONFIRMATION`,
   naming the repository's design step. Spec: `skills/om-auto-create-pr/references/fsh-design-first.md`.
