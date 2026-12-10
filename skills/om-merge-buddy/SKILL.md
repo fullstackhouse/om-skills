@@ -45,7 +45,7 @@ Use this skill to triage all open PRs and answer one question: what can merge ri
 ## Rules
 
 - Shared rules: `references/rules.md` — label discipline, claim etiquette, secrets hygiene, markers, emoji glossary. They always apply.
-- Never merge anything — this skill only classifies and reports. When the user picks a PR to ship, hand off to `om-approve-merge-pr`, which re-checks the same gates before merging.
+- Never merge anything — this skill only classifies and reports. When the user picks a PR to ship, hand off to `om-approve-merge-pr`, which re-checks the same gates before merging (or, with `LABEL_ENQUEUE` set, before adding it: `references/fsh-label-roles.md`).
 - The QA-approval gate is a hard rule when `qaGate` is on: a PR carrying the QA gate label without `qa-approved` is never "Ready to merge", even when every other check is green.
 - Sort ready PRs by oldest first.
 - Sort almost-ready PRs by fewest blockers first.

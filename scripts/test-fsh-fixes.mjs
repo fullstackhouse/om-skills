@@ -395,6 +395,113 @@ assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
   }
 }
 
+// --- Label roles: label names come from labels.roles, defaults keep today's names ---
+{
+  const rolesDoc = read("skills/om-auto-review-pr/references/fsh-label-roles.md");
+  let copies = 0;
+  for (const name of readdirSync(join(root, "skills"))) {
+    const rulesPath = `skills/${name}/references/rules.md`;
+    const docPath = `skills/${name}/references/fsh-label-roles.md`;
+    const usesRules = existsSync(join(root, rulesPath)) && /^- \*\*Label discipline\.\*\*/m.test(read(rulesPath));
+    if (usesRules) {
+      assert.match(read(rulesPath), /^- \*\*Label discipline\.\*\*.*\n- \*\*Label roles \(FSH\)\.\*\*[^\n]*references\/fsh-label-roles\.md/m,
+        `${rulesPath}: the label-roles rule must follow Label discipline`);
+      assert.equal(read(docPath), rolesDoc, `${docPath}: must match om-auto-review-pr's copy`);
+      copies++;
+    }
+    for (const path of filesUnder(`skills/${name}`)) {
+      if (read(path).includes("references/fsh-label-roles.md")) {
+        assert.ok(existsSync(join(root, docPath)), `${path}: points at fsh-label-roles.md, which ${name} does not carry`);
+      }
+    }
+  }
+  assert.ok(copies >= 69, `only ${copies} skills carry fsh-label-roles.md`);
+
+  const resolve = rolesDoc.match(/```bash\n([\s\S]*?)```/)?.[1];
+  assert.ok(resolve, "fsh-label-roles.md: resolution snippet not found");
+  const dir = mkdtempSync(join(tmpdir(), "fsh-label-roles-"));
+  const roles = (config) => {
+    writeFileSync(join(dir, "c.json"), JSON.stringify(config));
+    const result = spawnSync("bash", ["-c", `set -euo pipefail\nCONFIG="${dir}/c.json"\n${resolve}\nwhile IFS= read -r line; do key=\${line%%=*}; printf '%s=%s\\n' "$key" "\${!key}"; done <<< "$LABEL_ROLES"`], { encoding: "utf8" });
+    return result.status === 0 ? Object.fromEntries(result.stdout.trim().split("\n").map((line) => line.split(/=(.*)/s).slice(0, 2))) : null;
+  };
+  try {
+    const defaults = roles({ labels: { enabled: true } });
+    assert.deepEqual(defaults, {
+      HOLD_LABELS: "blocked do-not-merge qa-failed", LABEL_APPROVED: "merge-queue", LABEL_CHANGES_REQUESTED: "changes-requested",
+      LABEL_CI_MONITORING: "ci-monitoring", LABEL_CLAIM: "in-progress", LABEL_CLAIM_RESET: "claim-reset", LABEL_ENQUEUE: "",
+      LABEL_PRIORITY_EXTREME: "priority-extreme", LABEL_PRIORITY_HIGH: "priority-high", LABEL_PRIORITY_LOW: "priority-low",
+      LABEL_PRIORITY_MEDIUM: "priority-medium", LABEL_QA_APPROVED: "qa-approved", LABEL_QA_FAILED: "qa-failed", LABEL_QA_GATE: "needs-qa",
+      LABEL_QA_IN_PROGRESS: "qa", LABEL_QA_SELF_VERIFIED: "qa-self-verified", LABEL_QA_SKIP: "skip-qa", LABEL_REVIEW: "review",
+      LABEL_RISK_HIGH: "risk-high", LABEL_RISK_LOW: "risk-low", LABEL_RISK_MEDIUM: "risk-medium",
+      PIPELINE_LABELS: "review changes-requested qa qa-failed merge-queue do-not-merge blocked", QA_GATE_LABEL: "needs-qa",
+    }, "no labels.roles: every role keeps today's name");
+    assert.equal(roles({ labels: { pipeline: ["review", "custom"] }, qaGateLabel: "needs-human-qa" }).PIPELINE_LABELS, "review custom",
+      "no labels.roles: a configured labels.pipeline still drives the pipeline group");
+    assert.equal(roles({ qaGateLabel: "needs-human-qa" }).QA_GATE_LABEL, "needs-human-qa", "qaGateLabel still names the gate");
+    const custom = roles({ labels: { roles: { approved: "approved", qaFailed: null, enqueue: "queue", priority: null, risk: { low: null }, claim: null, holds: ["do-not-merge"] } } });
+    assert.equal(custom.LABEL_APPROVED, "approved");
+    assert.equal(custom.LABEL_ENQUEUE, "queue");
+    assert.equal(custom.LABEL_QA_FAILED, "do-not-merge", "a null qaFailed falls back to the first hold");
+    assert.equal(custom.HOLD_LABELS, "do-not-merge");
+    assert.equal(custom.PIPELINE_LABELS, "review changes-requested qa approved do-not-merge", "null roles leave the pipeline group");
+    assert.equal(custom.LABEL_PRIORITY_HIGH, "", "a null priority role sets no priority");
+    assert.equal(custom.LABEL_RISK_LOW, "", "a null level is unused");
+    assert.equal(custom.LABEL_RISK_HIGH, "risk-high", "a missing level keeps its default name");
+    assert.equal(custom.LABEL_CLAIM, "");
+    assert.equal(roles({ labels: { roles: { qaGate: null } } }).QA_GATE_LABEL, "", "a null qaGate without qaGateLabel turns the gate off");
+    for (const bad of [{ review: "two words" }, { holds: "blocked" }, { review: 3 }, "x"]) {
+      assert.equal(roles({ labels: { roles: bad } }), null, `invalid labels.roles ${JSON.stringify(bad)} must stop`);
+    }
+
+    // ensure-label-taxonomy: one roles snippet in every shipped descriptor
+    const descriptors = ["github", "gitlab", "forgejo"].map((name) => `skills/om-setup-agent-pipeline/references/trackers/${name}.md`);
+    const taxonomies = descriptors.map((path) => read(path).match(/^fsh_role_taxonomy\(\) \{[\s\S]*?^\}$/m)?.[0]);
+    taxonomies.forEach((fn, i) => assert.ok(fn, `${descriptors[i]}: fsh_role_taxonomy not found`));
+    assert.ok(taxonomies.every((fn) => fn === taxonomies[0]), "fsh_role_taxonomy must be identical in every descriptor");
+    assert.equal(read(".ai/trackers/github.md"), read(descriptors[0]), ".ai/trackers/github.md must match the shipped descriptor");
+    const taxonomy = (config) => {
+      writeFileSync(join(dir, "c.json"), JSON.stringify(config));
+      const result = spawnSync("bash", ["-c", `set -euo pipefail\nCONFIG="${dir}/c.json"\n${taxonomies[0]}\nfsh_role_taxonomy`], { encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      return result.stdout.trim().split("\n").map((line) => line.split("|"));
+    };
+    const defaultSet = read(descriptors[0]).match(/Without `labels\.roles`, create the default set:\n```bash\n([\s\S]*?)```/)[1].split("\n")
+      .map((line) => line.match(/^gh label create (\S+)/)?.[1]).filter((name) => name && !/^(do-not-close|"\$\{|automerge-)/.test(name));
+    assert.deepEqual(taxonomy({ labels: { roles: {} } }).map(([name]) => name).sort(), [...defaultSet].sort(),
+      "empty labels.roles: the same role and category labels as the default set");
+    const names = taxonomy({ labels: { roles: { approved: "approved", qaFailed: null, priority: null, enqueue: "queue", holds: ["blocked"] },
+      category: ["bug"], extra: ["automerge", { name: "x", color: "#123456", description: "d" }] } });
+    const byName = Object.fromEntries(names.map(([name, color, description]) => [name, [color, description]]));
+    for (const gone of ["merge-queue", "qa-failed", "priority-high", "do-not-merge", "feature", "do-not-close"]) {
+      assert.ok(!(gone in byName), `taxonomy with roles must not create ${gone}`);
+    }
+    for (const kept of ["approved", "queue", "blocked", "bug", "automerge", "review", "needs-qa", "risk-high"]) {
+      assert.ok(kept in byName, `taxonomy with roles must create ${kept}`);
+    }
+    assert.deepEqual(byName.x, ["#123456", "d"], "labels.extra keeps its color and description");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  // Renamed roles reach the FSH gate snippets.
+  const renamed = { LABEL_QA_FAILED: "qa-ko", HOLD_LABELS: "hold qa-ko", LABEL_QA_IN_PROGRESS: "", LABEL_APPROVED: "approved", LABEL_CHANGES_REQUESTED: "changes-requested" };
+  const hold = (json) => spawnSync("bash", ["-c", `set -euo pipefail\n${holdCheck}\nprintf '%s' "$PIPELINE_HOLD"`],
+    { encoding: "utf8", env: { ...process.env, ...renamed, PR_JSON: json } }).stdout;
+  assert.equal(hold(labels("qa-ko", "hold")), "qa-ko", "renamed qaFailed is a hold and wins");
+  assert.equal(hold(labels("hold")), "hold");
+  assert.equal(hold(labels("qa-failed", "qa")), "none", "default names are not holds once renamed, nor is a null qaInProgress");
+  const reviewed = (labelName) => spawnSync("bash", ["-c", `set -euo pipefail\n${gate}\nprintf '%s' "$FSH_REVIEWED"`],
+    { encoding: "utf8", env: { ...process.env, ...renamed, PR_JSON: JSON.stringify(pr([], { labels: [{ name: labelName }] })), AUTHOR_PERMISSION: "" } }).stdout;
+  assert.equal(reviewed("approved"), "true", "review gate: the renamed approved role counts as reviewed");
+  assert.equal(reviewed("merge-queue"), "false", "review gate: the default name no longer counts once renamed");
+
+  // Merging skills hand a merge to the queue label when one is configured.
+  for (const path of ["skills/om-approve-merge-pr/SKILL.md", "skills/om-auto-merge-buddy/references/merge-summary.md", "skills/om-merge-buddy/SKILL.md"]) {
+    assert.match(read(path), /LABEL_ENQUEUE[\s\S]{0,200}references\/fsh-label-roles\.md/, `${path}: must apply LABEL_ENQUEUE instead of merging`);
+  }
+}
+
 // Consumers pin this repo and unpack its GitHub archive with installers that accept only regular
 // files and directories: one symlink anywhere in the tree makes every pin of that commit fail.
 {

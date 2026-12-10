@@ -79,6 +79,8 @@ Open the PR **ready for review**. Draft only when the run is explicitly handing 
 
 ## Label normalization
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Apply labels from the config's taxonomy after opening the PR, always through the `apply_label` guard from the tracker descriptor (missing labels degrade to a logged skip; `labels.enabled: false` skips everything — note that in the report). This is the canonical label contract for every PR-opening skill; `om-open-pr` carries the same rules and the two must stay in sync.
 
 - Apply the `review` pipeline label. New PRs always start in `review` unless the run terminated early with an explicit blocker.

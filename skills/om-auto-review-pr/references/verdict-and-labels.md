@@ -19,6 +19,8 @@ Every label mutation goes through the label guards from the tracker descriptor: 
 
 Pipeline labels: `review`, `changes-requested`, `qa`, `qa-failed`, `merge-queue`, `blocked`, `do-not-merge`.
 
+These are role defaults: use the names from `references/fsh-label-roles.md` (FSH). `merge-queue` is the `approved` role, which records the approval and never merges.
+
 Keep `in-progress` separate from the pipeline-state helper. It is a lock, not a workflow state.
 
 Pipeline-label transitions go through the `set_pipeline_label` helper (usage: `set_pipeline_label <prNumber> <newLabel>`), one of the label guards from the tracker descriptor — do not redefine it here; its exact behavior is in `references/label-transitions.md`. Every applied label has one concise sentence in the single consolidated `🏷️ label rationale` comment, updated in place via **update-comment** — never repeat the label set in other reports or add a comment per change (template: `references/label-transitions.md`).

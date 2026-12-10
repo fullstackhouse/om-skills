@@ -206,7 +206,7 @@ gl_pr_json() {
       glab api "projects/$src" > "$t/source" 2>/dev/null || echo null > "$t/source"
     fi
   fi
-  jq -n --argjson light "$light" \
+  jq -n --argjson light "$light" --arg cr "${LABEL_CHANGES_REQUESTED:-changes-requested}" \
     --slurpfile mr "$t/mr" --slurpfile approvals "$t/approvals" --slurpfile reviewers "$t/reviewers" \
     --slurpfile closes "$t/closes" --slurpfile notes "$t/notes" --slurpfile commits "$t/commits" \
     --slurpfile diffs "$t/diffs" --slurpfile source "$t/source" "$GL_JQ_DEFS"'
@@ -245,7 +245,7 @@ gl_pr_json() {
         mergeable: ($m | gl_mergeable), mergeStateStatus: ($m | gl_merge_state),
         reviewDecision: (
           if any($rv[]; .state == "requested_changes") or any($latest[]; .state == "CHANGES_REQUESTED")
-             or any($m.labels[]; . == "changes-requested") then "CHANGES_REQUESTED"
+             or any($m.labels[]; . == $cr) then "CHANGES_REQUESTED"
           elif ($a.approved // false) and (($a.approved_by // []) | length > 0) then "APPROVED"
           else "REVIEW_REQUIRED" end),
         labels: [$m.labels[] | {name: .}],
@@ -1113,6 +1113,55 @@ gl_create_label "<name>" "#<hex>" "<description>"
 
 #### ensure-label-taxonomy
 Create every label from the config's taxonomy that does not exist yet (used by `om-setup-agent-pipeline`; skips ones **list-labels** already returns):
+
+**FSH fork: `labels.roles`.** When the config sets `labels.roles`, run this instead of the default set below. It creates exactly the roles in use, `labels.category` (the six defaults when absent) and `labels.extra`; a role the repository set to null is never created. List any other label the repository's skills use (the automerge labels, `do-not-close`) in `labels.extra`.
+```bash
+fsh_role_taxonomy() {   # name|#color|description, one line per label
+  jq -r '
+    def r: .labels.roles;
+    def role($k; $d): if (r | has($k)) then r[$k] else $d end;
+    def lvl($k; $l): if (r | has($k) | not) then "\($k)-\($l)" elif r[$k] == null then null
+      elif (r[$k] | has($l)) then r[$k][$l] else "\($k)-\($l)" end;
+    {"bug": "d73a4a|Bug fix", "feature": "a2eeef|New capability", "refactor": "cfd3d7|No behavior change",
+     "security": "b60205|Security-relevant change", "dependencies": "0366d6|Dependency update",
+     "documentation": "0075ca|Docs only", "blocked": "b60205|Blocked by a dependency",
+     "do-not-merge": "b60205|Hard merge block"} as $known
+    | [ [role("review"; "review"), "0366d6|Ready for code review"],
+        [role("changesRequested"; "changes-requested"), "b60205|Reviewer requested changes"],
+        [role("qaInProgress"; "qa"), "fbca04|Manual QA in progress"],
+        [role("qaFailed"; "qa-failed"), "b60205|Manual QA failed"],
+        [role("approved"; "merge-queue"), "0e8a16|Approved, ready to merge"],
+        [role("enqueue"; null), "0e8a16|Asks the merge queue to merge"],
+        [role("qaGate"; "needs-qa"), "fbca04|Requires manual QA before merge"],
+        [role("qaSkip"; "skip-qa"), "0e8a16|Low risk, QA not required"],
+        [role("qaApproved"; "qa-approved"), "0e8a16|Manual QA passed"],
+        [role("qaSelfVerified"; "qa-self-verified"), "c5def5|Self-QA exception used"],
+        [role("claim"; "in-progress"), "c5def5|An automated skill is working on this"],
+        [role("claimReset"; "claim-reset"), "e4e669|Human-only: retire older stalled claims after stopping the runner"],
+        [role("ciMonitoring"; "ci-monitoring"), "d4c5f9|Work complete and reported; agent is watching CI results"],
+        [lvl("priority"; "low"), "e4e669|Cosmetic or follow-up work"],
+        [lvl("priority"; "medium"), "fbca04|Ordinary bug or feature"],
+        [lvl("priority"; "high"), "d93f0b|Release-blocking"],
+        [lvl("priority"; "extreme"), "b60205|Outage or security incident"],
+        [lvl("risk"; "low"), "0e8a16|Isolated, low blast radius"],
+        [lvl("risk"; "medium"), "fbca04|Ordinary change with tests"],
+        [lvl("risk"; "high"), "b60205|Wide blast radius, review deeply"] ]
+      + [ (role("holds"; ["do-not-merge", "blocked", "qa-failed"]) // [])[] | [., ($known[.] // "b60205|Hard merge hold")] ]
+      + [ (.labels.category // ["bug", "feature", "refactor", "security", "dependencies", "documentation"])[]
+          | [., ($known[.] // "ededed|Category")] ]
+      + [ (.labels.extra // [])[] | if type == "string" then [., "ededed|"]
+          else [.name, "\(.color // "ededed" | ltrimstr("#"))|\(.description // "")"] end ]
+    | map(select(.[0] != null)) | unique_by(.[0])[] | "\(.[0])|#\(.[1])"' "$CONFIG"
+}
+EXISTING=$(gl_list "projects/$(gl_project)/labels") || { echo "Could not read GitLab labels" >&2; exit 1; }
+EXISTING=$(printf '%s' "$EXISTING" | jq -r '.[].name')
+fsh_role_taxonomy | while IFS='|' read -r name color description; do
+  [ -n "$name" ] || continue
+  printf '%s\n' "$EXISTING" | grep -Fx -- "$name" >/dev/null || gl_create_label "$name" "$color" "$description"
+done
+```
+
+Without `labels.roles`, create the default set:
 ```bash
 EXISTING=$(gl_list "projects/$(gl_project)/labels") || { echo "Could not read GitLab labels" >&2; exit 1; }
 EXISTING=$(printf '%s' "$EXISTING" | jq -r '.[].name')

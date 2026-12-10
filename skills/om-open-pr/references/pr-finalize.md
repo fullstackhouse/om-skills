@@ -74,6 +74,8 @@ An empty `{issue}` or `{ticketKey}` is removed together with a `[]` or `()` pair
 
 ## Label normalization
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Apply labels from the config's taxonomy after opening the PR, always through the `apply_label` guard from the tracker descriptor (missing labels degrade to a logged skip; `labels.enabled: false` skips everything — note that in the closing issue comment). This is the canonical label contract for every PR-opening skill; `om-auto-create-pr`'s `references/pr-finalize.md` carries the same rules and the two must stay in sync.
 
 - Apply the `review` pipeline label. New PRs always start in `review` unless the run terminated early with an explicit blocker.

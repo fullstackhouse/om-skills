@@ -1005,6 +1005,16 @@ legacy Dashboard line on their next safe update. Dashboard access remains local.
 
 Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
 
+### 2026-12-10: Label names come from `labels.roles` (FSH fork)
+
+**No action unless you rename or drop labels.** Skills now resolve every pipeline, QA, claim,
+priority and risk label through `labels.roles` in `.ai/agentic.config.json`; a missing key keeps
+today's name. To opt in, add the roles you change (`null` drops one, `enqueue` names a merge-queue
+label) and list any other label you want created in `labels.extra`. Then re-sync
+`.ai/trackers/<tracker>.md` (GitHub, GitLab, Forgejo): the new **ensure-label-taxonomy** creates
+only the roles in use, and **get-claim-reset** / **get-pr** read the renamed `claimReset` and
+`changesRequested` labels. Reference: `references/fsh-label-roles.md` in any skill.
+
 ### 2026-12-08: GitHub image evidence renders in private repositories (FSH fork)
 
 **Re-sync `.ai/trackers/github.md` and install `.ai/trackers/github-qa-evidence.mjs`.** The GitHub

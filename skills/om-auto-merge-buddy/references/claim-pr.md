@@ -1,5 +1,7 @@
 # Claim, release and the waiting states
 
+The `in-progress` and `claim-reset` labels below are role defaults (FSH): use the resolved names, per `references/fsh-label-roles.md`.
+
 This skill holds a PR's lock only while actively working it, and it shows every
 other state through labels and one status comment. Every read and mutation goes
 through the tracker descriptor's operations, and labels go through the guards.

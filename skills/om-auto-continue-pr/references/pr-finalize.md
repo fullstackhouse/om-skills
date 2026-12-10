@@ -25,6 +25,8 @@ A PR whose branch changes only spec/design files (`$SPECS_DIR`, docs areas) is a
 
 ## Label normalization — resume semantics
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Every mutation goes through the `apply_label`/`label_exists` guards from the tracker descriptor; when `labels.enabled` is `false`, skip every label operation and say so in the summary comment.
 
 - If the PR is still in a non-terminal pipeline state (`review`, `changes-requested`, `qa`, `qa-failed`, `merge-queue`, `blocked`, `do-not-merge`), keep it. Do NOT move a PR already in `merge-queue` back to `review` just because a resume happened.

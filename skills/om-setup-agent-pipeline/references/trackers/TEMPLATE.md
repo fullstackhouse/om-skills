@@ -169,4 +169,4 @@ comment leaving the old active candidate in place.
 
 - **list-labels** — all label/tag names.
 - **create-label** — name, color, description; never delete or rename existing ones.
-- **ensure-label-taxonomy** — create every missing label from the config's taxonomy, plus `autofix.label` (default `cez-autofix`) in the issue tracker. Split providers document issue-label provisioning separately from code-host PR labels.
+- **ensure-label-taxonomy** — create every missing label from the config's taxonomy, plus `autofix.label` (default `cez-autofix`) in the issue tracker. With `labels.roles` set (FSH), create exactly the non-null roles, `labels.category` and `labels.extra` instead, never a role set to null. Split providers document issue-label provisioning separately from code-host PR labels.

@@ -17,6 +17,11 @@ const optionalLabel = (value, name, reserved) => {
   return value
 }
 
+// FSH: label roles (references/fsh-label-roles.md); a missing key keeps the default name, null = unused
+const roles = isObject(config.labels?.roles) ? config.labels.roles : {}
+const role = (key, fallback) => Object.hasOwn(roles, key) ? roles[key] : fallback
+const L = { qaFailed: role('qaFailed', 'qa-failed'), qaApproved: role('qaApproved', 'qa-approved'), qaSelfVerified: role('qaSelfVerified', 'qa-self-verified'), qaGate: role('qaGate', 'needs-qa'), qaSkip: role('qaSkip', 'skip-qa') }
+
 const policy = config.humanQaPolicy === undefined ? {} : config.humanQaPolicy
 if (!isObject(policy)) fail('humanQaPolicy must be an object')
 const batchConfig = config.qaBatch === undefined ? {} : config.qaBatch
@@ -28,8 +33,8 @@ const batchBranch = input.batchBranch ?? null
 if (batchBranch !== null && typeof batchBranch !== 'string') fail('batchBranch must be a string or null')
 const branchPrefix = batchConfig.branchPrefix === undefined ? 'stabilize/' : batchConfig.branchPrefix
 if (typeof branchPrefix !== 'string' || !/^[A-Za-z0-9._-]+\/$/.test(branchPrefix)) fail('qaBatch.branchPrefix must be a branch prefix ending in /')
-const gateLabel = typeof config.qaGateLabel === 'string' && config.qaGateLabel.length > 0 ? config.qaGateLabel : 'needs-qa'
-const humanLane = gateLabel === 'needs-qa' ? null : gateLabel
+const gateLabel = typeof config.qaGateLabel === 'string' && config.qaGateLabel.length > 0 ? config.qaGateLabel : L.qaGate
+const humanLane = gateLabel === L.qaGate ? null : gateLabel
 const humanVerdictLabels = stringList(policy.humanVerdictLabels, 'humanQaPolicy.humanVerdictLabels')
 const reservedLabels = [
   'review', 'changes-requested', 'qa', 'blocked', 'do-not-merge', 'merge-queue',
@@ -39,7 +44,7 @@ const reservedLabels = [
   'automerge-signal-1-cr', 'automerge-signal-2-qa', 'automerge-signal-3-ci',
   'automerge-signal-3-passes-local-ci-checks',
   'priority-low', 'priority-medium', 'priority-high', 'priority-extreme',
-  'risk-low', 'risk-medium', 'risk-high', gateLabel, config.qaReadyLabel,
+  'risk-low', 'risk-medium', 'risk-high', ...Object.values(L), gateLabel, config.qaReadyLabel,
   config.automerge?.label, policy.approvedDesign?.label, ...humanVerdictLabels,
   ...stringList(config.labels?.pipeline, 'labels.pipeline'),
   ...stringList(config.labels?.priority, 'labels.priority'),
@@ -51,7 +56,7 @@ const batchPaths = stringList(policy.batchPaths, 'humanQaPolicy.batchPaths')
 const uiPaths = stringList(policy.uiPaths, 'humanQaPolicy.uiPaths')
 const threshold = policy.uiFileThreshold === undefined ? 0 : policy.uiFileThreshold
 if (!Number.isSafeInteger(threshold) || threshold < 0) fail('humanQaPolicy.uiFileThreshold must be a nonnegative integer')
-const autoEvidence = batchConfig.autoQaEvidenceLabels === undefined ? ['qa-self-verified', 'automerge-signal-2-qa'] : stringList(batchConfig.autoQaEvidenceLabels, 'qaBatch.autoQaEvidenceLabels')
+const autoEvidence = batchConfig.autoQaEvidenceLabels === undefined ? [L.qaSelfVerified, 'automerge-signal-2-qa'].filter(Boolean) : stringList(batchConfig.autoQaEvidenceLabels, 'qaBatch.autoQaEvidenceLabels')
 const normalizeLogin = login => String(login ?? '').toLowerCase().replace(/^app\//, '').replace(/\[bot\]$/, '')
 const trusted = new Set([...stringList(input.automationIdentities, 'automationIdentities'), ...stringList(policy.trustedTriageAuthors, 'humanQaPolicy.trustedTriageAuthors')].map(normalizeLogin))
 
@@ -127,7 +132,7 @@ for (const pr of prs) {
   const has = name => name !== null && labels.includes(name)
   // The collector supplies the qualifying grant/reconfirmation, never an arbitrary comment's SHA.
   const approvalCurrent = Boolean(pr.headSha && pr.qaApproval?.head === pr.headSha)
-  const humanApproved = labels.includes('qa-approved') && approvalCurrent && pr.qaApproval?.human === true && !labels.includes('qa-self-verified')
+  const humanApproved = has(L.qaApproved) && approvalCurrent && pr.qaApproval?.human === true && !has(L.qaSelfVerified)
 
   // A fix merged into an earlier batch after its green tag reaches this range untested: same QA buckets as this batch's fixes.
   const isEarlierBatchFix = Boolean(pr.baseRefName && pr.baseRefName !== batchBranch && pr.baseRefName.startsWith(branchPrefix))
@@ -136,11 +141,11 @@ for (const pr of prs) {
   if (isEarlierBatchFix) entry.earlierBatch = pr.baseRefName
   if (!isStabilization && pr.baseRefName && pr.baseRefName !== baseBranch) { entry.reasons.push(`merged into ${pr.baseRefName}, not ${baseBranch}`); buckets.otherBase.push(entry); continue }
 
-  if (labels.includes('qa-failed')) { entry.reasons.push('merged with an unresolved failed QA verdict'); buckets.gateMissed.push(entry); continue }
-  if (labels.includes('qa-approved') && !approvalCurrent) { entry.reasons.push('QA approval is stale or its tested head is unverified'); buckets.gateMissed.push(entry); continue }
+  if (has(L.qaFailed)) { entry.reasons.push('merged with an unresolved failed QA verdict'); buckets.gateMissed.push(entry); continue }
+  if (has(L.qaApproved) && !approvalCurrent) { entry.reasons.push('QA approval is stale or its tested head is unverified'); buckets.gateMissed.push(entry); continue }
   if (has(humanLane)) {
     if (humanApproved) { entry.reasons.push('a human tester signed it off before merge (qa-approved)'); buckets.coveredHuman.push(entry); continue }
-    if (labels.includes('qa-approved')) entry.reasons.push(`merged with ${humanLane}; qa-approved has no qualifying human grant`)
+    if (has(L.qaApproved)) entry.reasons.push(`merged with ${humanLane}; qa-approved has no qualifying human grant`)
     else entry.reasons.push(`merged while ${humanLane} had no human qa-approved verdict`)
     buckets.gateMissed.push(entry)
     continue
@@ -157,13 +162,13 @@ for (const pr of prs) {
   if (threshold > 0 && uiFiles.length > threshold) entry.reasons.push(`${uiFiles.length} UI files changed (safety net ${threshold})`)
   if (addedUiFiles.length > 0) entry.reasons.push(`adds UI files (${addedUiFiles.slice(0, 2).join(', ')})`)
   if (labels.includes('feature') && uiFiles.length > 0) entry.reasons.push('feature with UI changes')
-  const evidence = autoEvidence.find(name => labels.includes(name)) ?? (labels.includes('qa-approved') ? 'qa-approved' : null)
-  if (!evidence && labels.includes('needs-qa') && uiFiles.length > 0) entry.reasons.push('UI change with no recorded QA evidence')
+  const evidence = autoEvidence.find(name => labels.includes(name)) ?? (has(L.qaApproved) ? L.qaApproved : null)
+  if (!evidence && has(L.qaGate) && uiFiles.length > 0) entry.reasons.push('UI change with no recorded QA evidence')
   if (entry.reasons.length > 0) { entry.evidence = evidence; buckets.candidates.push(entry); continue }
 
   if (evidence) { entry.reasons.push(`automatic QA evidence (${evidence})`); buckets.coveredAuto.push(entry); continue }
   if (isStabilization && uiFiles.length === 0) { entry.reasons.push('stabilization fix with no manual-QA signal; CI and the smoke cover it'); buckets.stabilization.push(entry); continue }
-  if (labels.includes('skip-qa')) { entry.reasons.push('skip-qa: nothing user-visible to exercise'); buckets.noManualQa.push(entry); continue }
+  if (has(L.qaSkip)) { entry.reasons.push('skip-qa: nothing user-visible to exercise'); buckets.noManualQa.push(entry); continue }
   if (uiFiles.length === 0) { entry.reasons.push('no UI file changed; CI and the smoke cover it'); buckets.noManualQa.push(entry); continue }
   entry.reasons.push('small UI change with no lane label; agent judgment')
   buckets.candidates.push(entry)

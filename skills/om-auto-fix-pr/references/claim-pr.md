@@ -1,5 +1,7 @@
 # Claiming and releasing work — issues and PRs
 
+The `in-progress` and `claim-reset` labels below are role defaults (FSH): use the resolved names, per `references/fsh-label-roles.md`.
+
 The generalized claim/lock procedure for any tracker item (issue or PR) an autonomous run takes ownership of. All reads and mutations go through the tracker descriptor's operations; label mutations only through the `apply_label` guard. This complements the skill-specific slot check in the skill body (plan path / branch / open PR) — the slot check decides whether the *work* exists, this procedure decides who *owns* it.
 
 ## Run identity and compatibility

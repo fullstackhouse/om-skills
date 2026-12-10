@@ -49,6 +49,7 @@ Given a single PR number, submit an approving review and then squash-merge it. O
 4. **Squash-merge.** Run tracker operation **merge-pr** — squash is the default merge strategy per the descriptor.
    - Request the descriptor's merge-automatically-once-checks-pass option instead of a plain merge only if the user asked to merge once checks pass, or if required checks are still running (`mergeStateStatus == "BLOCKED"` / `"BEHIND"` due to pending CI).
    - Request branch deletion only if the user asks to delete the branch.
+   - **Merge queue** (FSH): with `LABEL_ENQUEUE` set, apply it through `apply_label` instead of **merge-pr** and report the PR queued, not merged (`references/fsh-label-roles.md`).
    - Stacked children (FSH): list the open PRs based on this PR's branch before **merge-pr**; restack them once the merge has landed (`references/fsh-stacked-prs.md`).
    - If the merge is blocked by required reviews/checks beyond what approval satisfies, report the `mergeStateStatus` and stop — don't force anything. When the blocker is failing required checks, offer `om-auto-fix-pr <number> --ci-only`; when it is conflicts, unresolved reviews, or several problems at once, offer `om-auto-fix-pr <number>` (the full merge-ready loop) — then merge on the next invocation once the PR is green.
 

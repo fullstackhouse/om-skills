@@ -4,11 +4,7 @@ The label machinery `om-auto-review-pr` uses in step 10: the `set_pipeline_label
 
 ## The `set_pipeline_label` helper
 
-Pipeline-label transitions go through the `set_pipeline_label` helper (usage: `set_pipeline_label <prNumber> <newLabel>`), which is one of the label guards from the tracker descriptor — do not redefine it here. It operates over the pipeline group:
-
-```bash
-PIPELINE_LABELS="review changes-requested qa qa-failed merge-queue blocked do-not-merge"
-```
+Pipeline-label transitions go through the `set_pipeline_label` helper (usage: `set_pipeline_label <prNumber> <newLabel>`), which is one of the label guards from the tracker descriptor — do not redefine it here. It operates over the pipeline group, `PIPELINE_LABELS` from `references/fsh-label-roles.md` (default `review changes-requested qa qa-failed merge-queue do-not-merge blocked`).
 
 When `LABELS_ENABLED` is not `true`, the guard skips the pipeline label change (log that labels are disabled in config).
 

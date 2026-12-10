@@ -117,3 +117,11 @@ as an ordinary PR.
 - **32 KiB AGENTS.md chain budget** (`om-create-agents-md`). Every root-to-leaf `AGENTS.md` chain
   stays within Codex's default `project_doc_max_bytes`, checked after every change.
   Spec: `skills/om-create-agents-md/references/fsh-instruction-budget.md`.
+- **Label names from the config** (every skill that touches labels). `labels.roles` in
+  `.ai/agentic.config.json` names the repository's label for each pipeline, QA, claim, priority
+  and risk role, or `null` for a role it does not use. Absent keys keep today's names, so a repository
+  that does not opt in sees no change. `approved` (`merge-queue`) never merges; with `enqueue` set,
+  the merge skills apply that label instead of merging. With `roles` set, **ensure-label-taxonomy**
+  creates only the roles in use, `labels.category` and `labels.extra`, so a dropped label is not
+  recreated. Each skill's `references/rules.md` points at its own copy of
+  `references/fsh-label-roles.md`, so the default names in upstream text stay as written.
