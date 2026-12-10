@@ -70,6 +70,8 @@ rule for any claimed violation; a direction preference is not a code defect.
 
 ## Label normalization
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Apply labels from the config's taxonomy after opening the PR, always through the `apply_label` guard from the tracker descriptor (missing labels degrade to a logged skip; `labels.enabled: false` skips everything — note that in the summary comment).
 
 For a spec PR the set is: `review` (pipeline), `documentation` (category), `skip-qa` (docs-only — a spec PR changes no runtime behavior), exactly one priority (inferred from the brief/issue), exactly one risk (typically `risk-low` for design-only changes). Never both `needs-qa` and `skip-qa`; never `qa-approved` from this skill. After applying the set, post exactly **one** marker-idempotent consolidated rationale comment — never one comment per label (that spams the PR timeline and multiplies tracker API calls). Labels are still applied individually through the `apply_label` guard; only the commentary consolidates. **One label per line**, each with its emoji and a full-sentence reason; on any later label change, find the marker via **list-issue-comments** and rewrite this same comment via **update-comment** — never post an additional per-change comment:

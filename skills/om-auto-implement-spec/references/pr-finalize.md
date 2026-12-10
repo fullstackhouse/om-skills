@@ -26,6 +26,8 @@ The PR ends **ready for review**. Draft only when the run is explicitly handing 
 
 ## Label normalization
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Labels come from the config's taxonomy, always through the `apply_label` guard from the tracker descriptor (missing labels degrade to a logged skip; `labels.enabled: false` skips everything — noted in the summary comment). This is the canonical label contract every PR-opening skill applies and step 4 of this skill confirms:
 
 - The `review` pipeline label. PRs sit in `review` unless the run terminated early with an explicit blocker.

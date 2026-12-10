@@ -1,5 +1,7 @@
 # Claim handling
 
+The `in-progress` and `claim-reset` labels below are role defaults (FSH): use the resolved names, per `references/fsh-label-roles.md`.
+
 ## Run identity and compatibility
 
 Generate an unpredictable `CLAIM_RUN_ID` once per top-level run (for example a UUID);

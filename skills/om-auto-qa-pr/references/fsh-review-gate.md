@@ -37,10 +37,13 @@ permission, then test the JSON:
 # $PR_JSON: get-pr {prNumber} with fields reviewDecision,labels,author,reviews,headRefOid
 # $AUTHOR_PERMISSION: get-collaborator-permission for .author.login (its output or just
 #   its .permission value); empty when it fails
-if printf '%s' "$PR_JSON" | jq -e --arg perm "${AUTHOR_PERMISSION:-}" '
+# Role names (references/fsh-label-roles.md); unset → defaults, empty → role unused
+if printf '%s' "$PR_JSON" | jq -e --arg perm "${AUTHOR_PERMISSION:-}" \
+  --arg reviewed "${LABEL_CHANGES_REQUESTED-changes-requested} ${LABEL_APPROVED-merge-queue} ${LABEL_QA_IN_PROGRESS-qa}" '
   .author.login as $author | .headRefOid as $head
   | (($perm | fromjson? | .permission?) // $perm) as $perm
-  | any(.labels[]?; .name | IN("changes-requested", "merge-queue", "qa"))
+  | [$reviewed | splits(" +") | select(length > 0)] as $reviewed
+  | any(.labels[]?; .name | IN($reviewed[]))
     or ($author != null and $head != null and ($perm | IN("admin", "maintain", "write"))
       and any(.reviews[]?; .state == "COMMENTED" and .author.login == $author
         and .commit.oid == $head

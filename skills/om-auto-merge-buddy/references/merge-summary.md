@@ -39,7 +39,8 @@ closed or externally merged items. It never grants a signal or approval.
    signal labels and status still match the evaluated head, target and policy.
    If they changed, reconcile publication and refresh the same summary before
    another merge attempt. Recheck fenced ownership. Only then invoke **merge-pr**
-   with the checked head SHA. No new producing stage or unrelated work belongs
+   with the checked head SHA (FSH: with `LABEL_ENQUEUE` set, apply that label
+   instead and report the PR queued, not merged: `references/fsh-label-roles.md`). No new producing stage or unrelated work belongs
    between summary and merge. The
    comment says merging is about to happen, never that it has already happened.
 4. Confirm the merge via **get-pr**. On success, rewrite the same summary's bold

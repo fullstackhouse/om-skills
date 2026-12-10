@@ -8,7 +8,10 @@ if (!autofix || typeof autofix !== 'object' || Array.isArray(autofix)) throw new
 const eligibility = autofix.eligibility === undefined ? {} : autofix.eligibility
 if (!eligibility || typeof eligibility !== 'object' || Array.isArray(eligibility)) throw new Error('autofix.eligibility must be an object')
 const label = autofix.label === undefined ? 'cez-autofix' : autofix.label
-const reserved = [...(config.labels?.pipeline ?? ['review', 'changes-requested', 'qa', 'qa-failed', 'merge-queue', 'blocked', 'do-not-merge']), 'in-progress', 'ci-monitoring', 'needs-qa', 'skip-qa', 'qa-approved', 'qa-self-verified', 'automerge', 'automerge-blocked', ...(config.automerge?.label ? [config.automerge.label] : [])]
+const roles = config.labels?.roles && typeof config.labels.roles === 'object' ? config.labels.roles : {}
+const claimLabel = Object.hasOwn(roles, 'claim') ? roles.claim : 'in-progress'
+const roleNames = Object.values(roles).flatMap(value => Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [value]).filter(name => typeof name === 'string')
+const reserved = [...(config.labels?.pipeline ?? ['review', 'changes-requested', 'qa', 'qa-failed', 'merge-queue', 'blocked', 'do-not-merge']), ...roleNames, 'in-progress', 'ci-monitoring', 'needs-qa', 'skip-qa', 'qa-approved', 'qa-self-verified', 'automerge', 'automerge-blocked', ...(config.automerge?.label ? [config.automerge.label] : [])]
 if (typeof label !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(label) || reserved.includes(label) || label.startsWith('automerge-signal-')) throw new Error('Invalid autofix.label or reserved process label')
 const positive = (name, fallback) => {
   const value = input[name] !== undefined ? input[name] : eligibility[name] !== undefined ? eligibility[name] : fallback
@@ -39,7 +42,7 @@ const gate = issue => {
   if (issue.labels.includes(label)) return 'already queued'
   const excludedLabel = issue.labels.find(value => excluded.includes(value))
   if (excludedLabel) return `label ${excludedLabel}`
-  if (issue.labels.includes('in-progress') || issue.claimStatus === 'active') return 'actively claimed'
+  if ((claimLabel && issue.labels.includes(claimLabel)) || issue.claimStatus === 'active') return 'actively claimed'
   if (issue.claimStatus !== 'clear') return 'claim unknown'
   if (!Number.isFinite(Date.parse(issue.createdAt))) return 'creation time unknown'
   return null

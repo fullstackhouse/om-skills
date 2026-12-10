@@ -8,6 +8,8 @@ This skill drives an **existing** PR to merge-ready; it never opens one, so ther
 
 ## Label normalization
 
+Label names below are role defaults (FSH): use the resolved names, and skip null roles, per `references/fsh-label-roles.md`.
+
 Apply labels always through the descriptor guards (`set_pipeline_label` / `apply_label`); missing labels degrade to a logged skip; `LABELS_ENABLED=false` skips everything — note that in the summary comment. Bring the PR's labels to match its **real** state:
 
 - **Pipeline label**: `merge-queue` when the review is approving and every required check is green; otherwise the honest state (`changes-requested`; `blocked` is a human's). A hard hold (`qa-failed`, `blocked`, `do-not-merge`, active `qa`) stays whatever the verdict: run `references/fsh-pipeline-hold.md` before every `set_pipeline_label` call. Fixing QA findings never clears `qa-failed`; re-apply `needs-qa` for the re-test (`references/qa-verdicts.md` §3).
