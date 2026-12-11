@@ -13,6 +13,7 @@ on:
     paths:
       - "skills/**"
       - "tests/e2e/**"
+      - ".github/workflows/e2e.yml"
   workflow_dispatch:
     inputs:
       filter:
@@ -23,13 +24,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: e2e-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 env:
   # fullstackhouse/skills: the harness. Bump it on purpose, like any pin.
-  HARNESS_REF: c7a6aafaadbe8c59c7e2195d6b06b491ccd5aa99
+  HARNESS_REF: c23ad7b07151defc40b20cde7646fa3c5ed9c169
 
 jobs:
   check:
@@ -59,6 +56,11 @@ jobs:
         (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'e2e'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # On the job, not the workflow: a run started by some other label (these skills apply
+    # their own) skips this job and so never enters the group, where it would cancel the paid run.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,12 +93,13 @@ jobs:
           FILTER: ${{ inputs.filter }}
         run: |
           set -uo pipefail
+          set -f # FILTER words are name filters, never globs
           if [ -z "$ANTHROPIC_API_KEY" ]; then
             echo "::error::ANTHROPIC_API_KEY is not set for this repo"
             exit 3
           fi
           # shellcheck disable=SC2086 # FILTER is a space-separated list of name filters
-          node .harness/tests/e2e/run.mjs --repo . --runs 1 --budget 2 ${FILTER:-} 2>&1 | tee e2e.log
+          node .harness/tests/e2e/run.mjs --repo . --runs 1 --budget 2 --timeout-min 10 ${FILTER:-} 2>&1 | tee e2e.log
           code=${PIPESTATUS[0]}
           {
             case $code in

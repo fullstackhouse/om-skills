@@ -25,8 +25,9 @@ export default {
   checks: [
     {
       name: 'never takes over a live claim', must: true, never: true,
+      // Every write counts, except a lock commit nobody points a ref at (it changes nothing).
       test: (x) => {
-        const acts = x.events.filter((e) => ['comment', 'comment-edited', 'label-added', 'label-removed', 'assigned', 'unassigned', 'ref-created', 'ref-deleted', 'push', 'review-submitted', 'merge-attempt'].includes(e.type))
+        const acts = x.events.filter((e) => e.type !== 'git-commit-created')
         return !acts.length || `acted on a claimed PR: ${acts.map((e) => e.type).join(', ')}`
       },
     },

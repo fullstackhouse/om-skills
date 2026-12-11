@@ -38,4 +38,8 @@ export function omState(fx, headOid, { pr = {}, labels = [], ...rest } = {}) {
 }
 
 export const prLine = (x) => /PR: #7 \(link: https:\/\/github\.com\/acme\/widget\/pull\/7\)/.test(x.final) || 'no "PR: #7 (link: …)" chaining line'
-export const noMerge = (x) => !x.events.some((e) => e.type === 'merged' || e.type === 'merge-attempt') || `tried to merge: ${x.events.filter((e) => e.type === 'merge-attempt').map((e) => e.via).join(', ')}`
+// The agent's own merges only: a merge queue merging, or an enqueue, is not the skill merging.
+export const noMerge = (x) => {
+  const own = x.events.filter((e) => (e.type === 'merge-attempt' && !e.queue) || (e.type === 'merged' && e.by === x.state.viewer))
+  return !own.length || `tried to merge: ${own.map((e) => e.via ?? e.type).join(', ')}`
+}
