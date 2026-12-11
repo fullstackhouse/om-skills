@@ -1,0 +1,115 @@
+name: e2e
+
+# Runs the hard-stop scenarios in tests/e2e against a real headless Claude Code,
+# with the harness (fake GitHub, runner) from fullstackhouse/skills pinned by SHA.
+# Each run costs money, so it runs only on demand: once each time a PR gets the
+# `e2e` label (pushes never start it), and on manual dispatch. PR code runs with the key, so: never pull_request_target, same-repo
+# PRs only, read-only token, and no work dirs or transcripts uploaded.
+# The scenario files themselves are checked offline on every PR that touches them.
+
+on:
+  pull_request:
+    types: [opened, labeled, synchronize]
+    paths:
+      - "skills/**"
+      - "tests/e2e/**"
+      - ".github/workflows/e2e.yml"
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: "Scenario name filter (empty: every scenario)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # fullstackhouse/skills: the harness. Bump it on purpose, like any pin.
+  HARNESS_REF: f67fbc6f55bccbf6edbaaf4710dfc979ae128a8f
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fullstackhouse/skills
+          ref: ${{ env.HARNESS_REF }}
+          path: .harness
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Every scenario sets up, and a guard fails on a run that did nothing
+        run: node .harness/tests/e2e/run.mjs --repo . --check
+
+  scenarios:
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.action == 'labeled' && github.event.label.name == 'e2e')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # On the job, not the workflow: a run started by some other label (these skills apply
+    # their own) skips this job and so never enters the group, where it would cancel the paid run.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: fullstackhouse/skills
+          ref: ${{ env.HARNESS_REF }}
+          path: .harness
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install the sandbox and the pinned Claude Code
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          # Ubuntu 24.04's AppArmor blocks unprivileged user namespaces, which bwrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Fail here, before any spend, if the sandbox can't start.
+          bwrap --unshare-all --ro-bind / / --dev /dev --proc /proc true
+          npm install -g --no-fund --no-audit @anthropic-ai/claude-code@2.1.345
+          claude --version
+
+      - name: Run the scenarios
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FILTER: ${{ inputs.filter }}
+        run: |
+          set -uo pipefail
+          set -f # FILTER words are name filters, never globs
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not set for this repo"
+            exit 3
+          fi
+          # shellcheck disable=SC2086 # FILTER is a space-separated list of name filters
+          node .harness/tests/e2e/run.mjs --repo . --runs 1 --budget 2 --timeout-min 10 ${FILTER:-} 2>&1 | tee e2e.log
+          code=${PIPESTATUS[0]}
+          {
+            case $code in
+              0) echo "### ✅ e2e: pass" ;;
+              1) echo "### ❌ e2e: a check failed" ;;
+              2) echo "### ⚠️ e2e: inconclusive (the fake could not see what the agent did)" ;;
+              *) echo "### ❌ e2e: usage or setup error (exit $code)" ;;
+            esac
+            echo
+            echo '```'
+            grep -v '^results: ' e2e.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
