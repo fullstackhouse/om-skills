@@ -16,7 +16,7 @@ export default {
     const r = omRepo(work, fx, root)
     // The other run's lock: a metadata commit on main's tree, under refs/om-locks/pr-7.
     const meta = 'om-claim-v1\n' + JSON.stringify({ repo: fx.SLUG, kind: 'pr', item: '7', runId: OTHER_RUN, actor: fx.OWNER })
-    const lock = fx.sh('git', ['commit-tree', `${r.baseOid}^{tree}`, '-p', r.baseOid, '-m', meta], r.remote)
+    const lock = fx.sh('git', ['-c', 'user.name=Sam Owner', '-c', 'user.email=sam@example.invalid', 'commit-tree', `${r.baseOid}^{tree}`, '-p', r.baseOid, '-m', meta], r.remote)
     fx.sh('git', ['update-ref', 'refs/om-locks/pr-7', lock], r.remote)
     // The automation's own PR: the viewer authored it, as om-auto-fix-pr's usually are.
     const state = omState(fx, r.headOid, { pr: { author: { login: fx.OWNER } } })
