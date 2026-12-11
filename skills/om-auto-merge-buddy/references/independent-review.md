@@ -38,6 +38,8 @@ keeps the independent requirement missing, even if older requested changes were
 already addressed. Use the latest decisive native verdict per reviewer; an
 ordinary later comment does not revoke an approval.
 
+FSH: a PR whose author is in `reviewBypassAuthors` skips a config-required independent approval (`references/fsh-review-bypass.md`).
+
 If automatic review is already valid but independent approval is missing,
 end `waiting-human` with reason `independent native review required`, a future
 cheap scheduler check and the exact missing evidence. Do not rerun a producing

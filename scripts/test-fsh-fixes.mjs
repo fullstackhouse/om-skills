@@ -502,6 +502,45 @@ assert.ok(chainFn, "fsh-instruction-budget.md: agents_chain_max not found");
   }
 }
 
+// --- reviewBypassAuthors: listed authors merge without peer review (references/fsh-review-bypass.md) ---
+{
+  const skills = ["om-approve-merge-pr", "om-merge-buddy", "om-auto-merge-buddy"];
+  const loaderOf = (path) => read(path).match(/^\s*(REVIEW_BYPASS_AUTHORS=\$\(jq .*?"\$CONFIG"\))/m)?.[1];
+  const loaders = [...skills.map((name) => `skills/${name}/references/agentic-setup.md`), "skills/om-setup-agent-pipeline/references/config-capabilities.md"]
+    .map((path) => [path, loaderOf(path)]);
+  for (const [path, loader] of loaders) {
+    assert.ok(loader, `${path}: REVIEW_BYPASS_AUTHORS loader not found`);
+    assert.equal(loader, loaders[0][1], `${path}: loader must match om-approve-merge-pr's`);
+  }
+  const docs = skills.map((name) => read(`skills/${name}/references/fsh-review-bypass.md`));
+  const shared = (doc) => doc.split(/^## /m)[0];
+  docs.forEach((doc, i) => assert.equal(shared(doc), shared(docs[0]), `${skills[i]}: shared part of fsh-review-bypass.md must match`));
+  for (const path of ["skills/om-approve-merge-pr/SKILL.md", "skills/om-merge-buddy/SKILL.md", "skills/om-auto-merge-buddy/references/independent-review.md"]) {
+    assert.match(read(path), /reviewBypassAuthors[^\n]*references\/fsh-review-bypass\.md/, `${path}: must route bypass authors to fsh-review-bypass.md`);
+  }
+  const match = docs[0].match(/```bash\n([\s\S]*?)```/)?.[1];
+  assert.ok(match, "fsh-review-bypass.md: match snippet not found");
+  const dir = mkdtempSync(join(tmpdir(), "fsh-review-bypass-"));
+  const bypass = (config, author) => {
+    writeFileSync(join(dir, "c.json"), JSON.stringify(config));
+    const result = spawnSync("bash", ["-c", `set -euo pipefail\nCONFIG="${dir}/c.json"\n${loaders[0][1]}\n${match}\nprintf '%s' "$REVIEW_BYPASS"`],
+      { encoding: "utf8", env: { ...process.env, PR_AUTHOR: author } });
+    return result.status === 0 ? result.stdout : null;
+  };
+  try {
+    assert.equal(bypass({}, "owner"), "false", "no reviewBypassAuthors: every author needs review");
+    assert.equal(bypass({ reviewBypassAuthors: ["Owner", "agent[bot]"] }, "owner"), "true", "logins compare case-insensitively");
+    assert.equal(bypass({ reviewBypassAuthors: ["Owner", "agent[bot]"] }, "agent[bot]"), "true");
+    assert.equal(bypass({ reviewBypassAuthors: ["Owner"] }, "someone"), "false");
+    assert.equal(bypass({ reviewBypassAuthors: ["Owner"] }, ""), "false", "an unknown author never bypasses");
+    for (const bad of ["owner", [""], ["two words"], [3], null]) {
+      assert.equal(bypass({ reviewBypassAuthors: bad }, "owner"), null, `invalid reviewBypassAuthors ${JSON.stringify(bad)} must stop`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // Consumers pin this repo and unpack its GitHub archive with installers that accept only regular
 // files and directories: one symlink anywhere in the tree makes every pin of that commit fail.
 {

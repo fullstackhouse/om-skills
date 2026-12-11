@@ -30,6 +30,7 @@ WINDOW_MINUTES=$(jq -r '.automerge.windowMinutes // 120' "$CONFIG")            #
 MAX_ATTEMPTS=$(jq -r '.automerge.maxAttempts // 3' "$CONFIG")                  # failed stages per signal before parking
 HUMAN_ONLY_LABELS=$(jq -c 'if (.automerge // {} | has("humanOnlyLabels")) then .automerge.humanOnlyLabels else [] end | if type == "array" and all(.[]; type == "string" and length > 0) then . else error("Invalid humanOnlyLabels") end' "$CONFIG")       # human QA by policy (references/human-gates.md 2b)
 HUMAN_ONLY_AUTHORS=$(jq -c 'if (.automerge // {} | has("humanOnlyAuthors")) then .automerge.humanOnlyAuthors else [] end | if type == "array" and all(.[]; type == "string" and length > 0) then . else error("Invalid humanOnlyAuthors") end' "$CONFIG")     # logins, compared case-insensitively
+REVIEW_BYPASS_AUTHORS=$(jq -c 'if has("reviewBypassAuthors") then .reviewBypassAuthors else [] end | if type == "array" and all(.[]; type == "string" and test("^[^\\s]+$")) then . else error("Invalid reviewBypassAuthors") end' "$CONFIG")   # FSH: references/fsh-review-bypass.md
 COMPLEX_QA=$(jq -r 'if (.automerge // {} | has("complexQa")) then .automerge.complexQa else "always" end | if . == "always" or . == "needs-qa" or . == "never" then . else error("Invalid complexQa") end' "$CONFIG")            # needs-qa | always | never
 RUNS_DIR=$(jq -r '.paths.runs // ".ai/runs"' "$CONFIG")                         # run folders live in $RUNS_DIR/merge-buddy/
 ```

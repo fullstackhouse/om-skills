@@ -1005,6 +1005,14 @@ legacy Dashboard line on their next safe update. Dashboard access remains local.
 
 Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
 
+### 2026-12-11: `reviewBypassAuthors` lets listed authors merge without peer review (FSH fork)
+
+**No action unless your merge queue exempts authors from review.** Then list their logins in
+`.ai/agentic.config.json` → `reviewBypassAuthors`; `om-approve-merge-pr`, `om-merge-buddy` and
+`om-auto-merge-buddy` stop treating `REVIEW_REQUIRED` on their PRs as a blocker and never ask for a
+GitHub approval. A repo-local `om-approve-merge-pr` override that did this by hand can go. Reference:
+`references/fsh-review-bypass.md` in those skills.
+
 ### 2026-12-10: Label names come from `labels.roles` (FSH fork)
 
 **No action unless you rename or drop labels.** Skills now resolve every pipeline, QA, claim,
