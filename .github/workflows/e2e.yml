@@ -26,7 +26,7 @@ permissions:
 
 env:
   # fullstackhouse/skills: the harness. Bump it on purpose, like any pin.
-  HARNESS_REF: c23ad7b07151defc40b20cde7646fa3c5ed9c169
+  HARNESS_REF: f67fbc6f55bccbf6edbaaf4710dfc979ae128a8f
 
 jobs:
   check:
