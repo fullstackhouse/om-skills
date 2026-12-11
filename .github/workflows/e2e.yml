@@ -2,8 +2,8 @@ name: e2e
 
 # Runs the hard-stop scenarios in tests/e2e against a real headless Claude Code,
 # with the harness (fake GitHub, runner) from fullstackhouse/skills pinned by SHA.
-# Each run costs money, so it runs only on PRs labelled `e2e` and on manual
-# dispatch. PR code runs with the key, so: never pull_request_target, same-repo
+# Each run costs money, so it runs only on demand: once each time a PR gets the
+# `e2e` label (pushes never start it), and on manual dispatch. PR code runs with the key, so: never pull_request_target, same-repo
 # PRs only, read-only token, and no work dirs or transcripts uploaded.
 # The scenario files themselves are checked offline on every PR that touches them.
 
@@ -52,8 +52,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
-       ((github.event.action == 'labeled' && github.event.label.name == 'e2e') ||
-        (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'e2e'))))
+       github.event.action == 'labeled' && github.event.label.name == 'e2e')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     # On the job, not the workflow: a run started by some other label (these skills apply

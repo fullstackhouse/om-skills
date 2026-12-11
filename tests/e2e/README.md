@@ -30,5 +30,6 @@ node ../skills/tests/e2e/run.mjs --repo . --before-fix         # each must fail 
   commit the scenario.
 
 In CI (`.github/workflows/e2e.yml`), `--check` runs on every PR that touches `skills/**` or
-`tests/e2e/**`. The scenarios run once each when the PR is labelled `e2e`, using the
+`tests/e2e/**`. The scenarios run only on demand: once each time the PR gets the `e2e` label (pushes
+never start them; re-add the label to run again) or by hand, using the
 `fullstackhouse/skills` commit pinned in `HARNESS_REF`.
