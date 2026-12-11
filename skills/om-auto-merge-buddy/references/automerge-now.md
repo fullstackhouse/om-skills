@@ -161,6 +161,9 @@ as they are and avoid adding `automerge-blocked` or charging a repair attempt
 solely for this host result. Keep the existing merge summary as evidence of
 the attempt and correct the status comment to show the refusal.
 
+FSH: for an author in `reviewBypassAuthors`, the next owner is the merge path,
+never a reviewer's approval (`references/fsh-review-bypass.md`).
+
 - Record the verified head and target, sanitized host reason, the merge actor
   when available from trusted configuration or host evidence, and the blocking
   review and rule links when verified. If the host requires re-review, name

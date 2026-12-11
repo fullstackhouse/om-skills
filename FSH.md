@@ -125,3 +125,11 @@ as an ordinary PR.
   creates only the roles in use, `labels.category` and `labels.extra`, so a dropped label is not
   recreated. Each skill's `references/rules.md` points at its own copy of
   `references/fsh-label-roles.md`, so the default names in upstream text stay as written.
+- **Authors who merge without peer review** (`om-approve-merge-pr`, `om-merge-buddy`,
+  `om-auto-merge-buddy`). `reviewBypassAuthors` in `.ai/agentic.config.json` (default `[]`) lists
+  the logins a repository's merge queue or ruleset exempts from review. On their PRs GitHub's
+  `REVIEW_REQUIRED` / `BLOCKED` is expected: `om-approve-merge-pr` skips the approve step and goes
+  straight to **merge-pr** or the `enqueue` label, `om-merge-buddy` does not report a missing
+  approval, and `om-auto-merge-buddy` skips a config-required independent approval. No skill asks
+  anyone for a GitHub approval on such a PR. The QA gate, holds, CI and conflicts still stop the
+  merge. Spec: `references/fsh-review-bypass.md` in each of those skills.
