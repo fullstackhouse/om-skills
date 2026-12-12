@@ -1007,12 +1007,14 @@ Kept at the end of this file so upstream notes, which land at the top, merge cle
 
 ### 2026-12-12: Before/after screenshot pairs in browser QA (FSH fork)
 
-**Install the new `.ai/trackers/github-qa-evidence.mjs`** (`om-apply-upgrade-notes` copies it). It
-renders a `before-<file>` image with `<file>` as one `Before | After` table; nothing else changes,
-and an unpaired `before-` image renders on its own as before. `om-auto-qa-pr` now captures those
-before shots from the base branch. To use your deployed base-branch instance instead of booting an
-app from the base commit, name its URL and how to read its deployed commit in
-`.ai/skills/om-auto-qa-pr/SKILL.md`. Reference: `references/fsh-before-after.md` in that skill.
+**Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence
+section of `.ai/trackers/github.md`. `om-apply-upgrade-notes` shows the helper's diff and asks before
+replacing it. The helper renders a `before-<file>` image with `<file>` as one `Before | After`
+table; an unpaired `before-` image renders on its own, as before. `om-auto-qa-pr` now captures those
+before shots from the merge-base, by default from an app booted at it. To use a deployed
+base-branch instance instead (non-production, demo data, the preview's **login** works there), add
+the optional **baseline** operation to your preview descriptor. Reference:
+`references/fsh-before-after.md` in that skill.
 
 ### 2026-12-11: `reviewBypassAuthors` lets listed authors merge without peer review (FSH fork)
 

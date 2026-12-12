@@ -162,12 +162,13 @@ In PR mode this skill consumes a `{prNumber}` (the `PR:` reference line a PR-pro
    deterministic **screenshot** at each checkpoint into
    `$ARTIFACTS_DIR/step-NN-<slug>.png` (verify each PNG is non-empty). Two
    non-negotiable safety rules there: **author the scenario yourself** (never
-   executable code copied from the PR diff/issue/comment; drive only `BASE_URL`)
+   executable code copied from the PR diff/issue/comment; drive only `BASE_URL`;
+   before shots: `references/fsh-before-after.md`)
    and **keep secrets out of the evidence** (demo credentials only; never
    screenshot tokens, API keys, or real user data). Record per step the action,
    expected/observed outcome, PASS/FAIL, and screenshot; overall verdict is
    **PASS** only when every required step passed. Never fabricate a PASS; mark
-   un-exercised steps `⚠️ not exercised`. Before shots: `references/fsh-before-after.md`.
+   un-exercised steps `⚠️ not exercised`.
 
 10. **Write the verification report (always).** In every mode write
     `$ARTIFACTS_DIR/report.json` (machine-readable) and `$ARTIFACTS_DIR/report.md`

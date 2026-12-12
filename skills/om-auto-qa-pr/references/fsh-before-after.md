@@ -2,39 +2,71 @@
 
 A reviewer sees what a change did only next to what was there before. So every check on a screen
 that already exists on the base branch gets a **before** shot from the base, beside its **after**
-shot from the change. Before shots are context: they never change a step's result or the verdict.
+shot from the change. This is required at both depths and in orchestrated runs. Before shots are
+context: they never change a step's result or the verdict.
 
 ## Which checks
 
-Every check whose screen exists on the base. Skip the before shot, and write `no before: <reason>`
-in that step's evidence, for:
+One before shot per checkpoint that shows the changed behaviour on an existing screen. Not per
+repetition: none for perf timings or the 10 attempts of an intermittent check. Skip it, and write
+`no before: <reason>` in that step's evidence, for:
 
 - a new screen (`no before: new screen`);
 - an API-only check (`no before: API-only`);
 - a state the base cannot reach (`no before: base has no bulk-edit dialog`).
 
+## The base commit
+
+```bash
+git fetch -q origin "$BASE"                         # --base, or the PR's baseRefName
+MB=$(git merge-base "origin/$BASE" "$HEAD_SHA")     # the change's base commit
+CHANGED=$(git diff --name-only "$MB" "$HEAD_SHA")
+```
+
 ## Baseline source, in order
 
-1. **The deployed base-branch instance** the repo-local `.ai/skills/om-auto-qa-pr/SKILL.md` names.
-   Use it only when its deployed commit is on the base branch and contains the change's merge-base
-   (`git merge-base --is-ancestor <merge-base> <deployed sha>`), and it holds the same record.
-2. **Otherwise an ephemeral app from the base commit**: a second worktree at the merge-base, booted
-   through `om-prepare-test-env` on its own port, with the step-7 fixtures recreated. Step 13 tears
-   both down like the change's own environment.
+1. **A deployed base-branch instance**, only when the preview descriptor (`fsh-preview-env.md`)
+   defines the optional **baseline** operation. That operation vouches for the host; a repo-local
+   override alone never adds one. Use it when all of these hold, else go to 2:
+   - its deployed commit `D` is on the base branch and is the merge-base or, if newer, changed none
+     of the change's files:
+     ```bash
+     git cat-file -e "$D^{commit}" && git merge-base --is-ancestor "$D" "origin/$BASE" &&
+       git merge-base --is-ancestor "$MB" "$D" && git diff --quiet "$MB" "$D" -- $CHANGED
+     ```
+   - every before shot it must give is **read-only**: sign in with the descriptor's **login**, then
+     only navigate, open and screenshot. A state that needs a create, edit, delete or submit comes
+     from 2, or gets `no before:`;
+   - it shows the same record (same name or number; ids differ between databases), and the
+     descriptor's data rules allow the screenshot. With none, screenshot only seeded demo records.
+2. **An ephemeral app from the merge-base.** When the change's own environment is local, capture
+   every after shot first and stop it (`om-prepare-test-env --stop`): both would want the same
+   ports. Then `git worktree add --detach "$BASE_WT" "$MB"`, restore dependencies as
+   `references/worktree-setup.md` does, and run `om-prepare-test-env --force-rebuild` inside it.
+   Use it only when its descriptor's `builtCommit` equals `$MB` and `startedAt` is new; otherwise
+   `no before: baseline unavailable (stale build)`. Recreate the records the scenario created or
+   used, with the same values.
 3. **Neither available**: `no before: baseline unavailable (<why>)` on each affected step.
 
-Record the source and its commit as `environment.baseline`, and per step `before` or `noBefore`
-(`references/report-templates.md`).
+**Teardown.** Register the baseline in step 13's trap the moment you create it: run
+`om-prepare-test-env --stop` inside `$BASE_WT` (unless `--keep-env`), then
+`git worktree remove --force "$BASE_WT"`. A deployed baseline is read-only: nothing to clean up.
 
 ## Same shot, other build
 
-Same record (id or fixture values), role, viewport, locale and steps to reach the state; only the
-build differs. Drive the baseline with the same scenario and the same safety rules as step 9: demo
-credentials only, no secrets on screen. Its URL is the one host besides `BASE_URL` (or the
-preview's) that QA may drive, for before shots only.
+Same record, role, viewport, locale and navigation to reach the state; only the build differs.
+Step 9's rules hold: demo credentials only, no secrets or real user data on screen. The baseline URL
+is the one host besides `BASE_URL` that QA may drive, for before shots only.
 
-## Files and publishing
+## Files, publishing and the report
 
-Name the before shot `before-<after file>`: `before-step-03-order-list.png` beside
-`step-03-order-list.png`. Pass both to **attach-image-evidence**; a descriptor that pairs by name
-renders them as one `Before | After` table, any other shows both in order.
+- Save the before shot to `$ARTIFACTS_DIR/before-<after file>` (`before-step-03-order-list.png`
+  beside `step-03-order-list.png`) and check it is non-empty, like any screenshot. Pass both to
+  **attach-image-evidence**: a descriptor that pairs by name shows one `Before | After` table under
+  the after shot's caption, any other shows both in order.
+- `report.json`: per UI step exactly one of `"before": "<file>"` or `"noBefore": "<reason>"`;
+  `environment.baseline` = `{ "source": "deployed | ephemeral", "baseUrl", "sha", "aheadOfMergeBase": <n> }`,
+  omitted when no step has a before shot.
+- `report.md`: under **Verified:**, a `**Before:** {base} @ {sha}; {baseUrl} ({source}{, N commits
+  ahead of the merge-base})` line, omitted when no step has a before shot; each step's evidence cell
+  links its before shot or says `no before: <reason>`.

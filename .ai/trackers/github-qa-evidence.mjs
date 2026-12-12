@@ -74,26 +74,23 @@ function linkFromIndex(indexPath, filePath) {
 }
 
 // A before shot is named `before-<after file>` (before-step-03-list.png beside step-03-list.png).
-// Each pair becomes one entry under the after shot's caption; every other image stays on its own.
+// Each pair becomes one entry at the after shot's place, under its caption (a caption given for the
+// before file is not used), so a sorted file list keeps step order. Every other image stays single.
 export const BEFORE_PREFIX = 'before-'
 
 export function pairImages(images) {
   const byFile = new Map(images.map((image) => [image.file, image]))
-  const used = new Set()
-  const entries = []
+  const beforeOf = new Map()
   for (const image of images) {
-    if (used.has(image)) continue
-    const after = (image.file?.startsWith(BEFORE_PREFIX) && byFile.get(image.file.slice(BEFORE_PREFIX.length))) || image
-    const before = after.file && byFile.get(`${BEFORE_PREFIX}${after.file}`)
-    if (before && before !== after && !used.has(before) && !used.has(after)) {
-      used.add(before).add(after)
-      entries.push({ caption: after.caption, before, after })
-    } else {
-      used.add(image)
-      entries.push({ caption: image.caption, image })
-    }
+    if (!image.file || image.file.startsWith(BEFORE_PREFIX)) continue
+    const before = byFile.get(`${BEFORE_PREFIX}${image.file}`)
+    if (before) beforeOf.set(image, before)
   }
-  return entries
+  const paired = new Set(beforeOf.values())
+  return images.filter((image) => !paired.has(image)).map((image) => {
+    const before = beforeOf.get(image)
+    return before ? { caption: image.caption, before, after: image } : { caption: image.caption, image }
+  })
 }
 
 // The image part of an entry: one embed, or a two-column Before | After table.
@@ -325,7 +322,8 @@ const USAGE = `Usage (run from the repository root):
        [--captions <json file or inline JSON>] [--comment-file <md>] [--replace] <image...>
     Writes the images and an embedding README.md to the history-free branch qa-evidence-pr-<n>
     (or qa-evidence-<slug>). An existing page gains a dated round section; --replace starts it
-    over. An image named before-<file> pairs with <file> as a Before | After table.
+    over. An image named before-<file> pairs with <file> as a Before | After table, at <file>'s
+    place and under its caption.
     With --pr and --comment-file, comments the body plus a link to the page on the PR.
     Prints "page: <url>", then "comment: <url>" when it commented.
   node .ai/trackers/github-qa-evidence.mjs check (--pr <n> | --slug <slug> | --branch <b>)

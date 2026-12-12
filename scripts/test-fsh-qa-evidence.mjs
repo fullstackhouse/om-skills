@@ -93,6 +93,15 @@ test('a before-<file> shot pairs with <file> as a Before | After table; the rest
   assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ file: '01-a.png', caption: 'A', url: 'https://raw/a' }, { file: 'before-01-a.png', caption: 'x', url: 'https://raw/b' }] }), /\| !\[Before: A\]\(https:\/\/raw\/b\) \| !\[After: A\]\(https:\/\/raw\/a\) \|\n$/)
 })
 
+test('a sorted file list keeps step order: each pair sits at its after shot', () => {
+  const shot = (file) => ({ file, caption: file })
+  const order = (files) => pairImages(files.map(shot)).map((entry) => entry.before ? `${entry.before.file}+${entry.after.file}` : entry.image.file)
+  assert.deepEqual(order(['before-step-01-a.png', 'before-step-03-c.png', 'step-01-a.png', 'step-02-b.png', 'step-03-c.png']),
+    ['before-step-01-a.png+step-01-a.png', 'step-02-b.png', 'before-step-03-c.png+step-03-c.png'])
+  assert.deepEqual(order(['before-before-x.png', 'before-x.png', 'x.png']), ['before-before-x.png', 'before-x.png+x.png'], 'a chained name never drops an image')
+  assert.deepEqual(order(['before-only.png']), ['before-only.png'])
+})
+
 test('link targets resolve relative paths and links into the same repo', () => {
   assert.equal(resolveLinkTarget('./shots/a.png?raw=true', 'pr-1/README.md', REPO), 'pr-1/shots/a.png')
   assert.equal(resolveLinkTarget('https://github.com/owner/app/blob/qa-evidence-pr-1/pr-1/a.png?raw=true', 'README.md', REPO), 'pr-1/a.png')
@@ -323,6 +332,13 @@ test('a public repo also embeds the images in the comment, pinned to the commit'
     const state = box.read()
     const commit = state.refs['qa-evidence-pr-3']
     assert.match(state.comments[0].body, new RegExp(`!\\[Login\\]\\(https://raw\\.githubusercontent\\.com/owner/app/${commit}/01-login\\.png\\)`))
+    writeFileSync(join(box.dir, 'before-02-locked.png'), 'png before')
+    const paired = box.run('publish', '--pr', '3', '--comment-file', 'comment.md', 'before-02-locked.png', '02-locked.png')
+    assert.equal(paired.status, 0, paired.stderr)
+    const next = box.read()
+    const head = next.refs['qa-evidence-pr-3']
+    const raw = `https://raw.githubusercontent.com/owner/app/${head}/round-2`
+    assert.ok(next.comments[1].body.endsWith(`| Before | After |\n| --- | --- |\n| ![Before: Locked](${raw}/before-02-locked.png) | ![After: Locked](${raw}/02-locked.png) |\n`), next.comments[1].body)
   } finally {
     box.done()
   }

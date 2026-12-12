@@ -14,10 +14,9 @@ in local mode and the source of the PR comment in PR mode.
   "mode": "pr | local",
   "target": { "prNumber": 1234, "title": "…", "branch": "…", "headSha": "…" },
   "verdict": "PASS | FAIL | PARTIAL",
-  "environment": { "baseUrl": "…", "role": "…", "startedByThisRepo": true, "browserProvider": "agent-browser | playwright | custom", "baseline": { "source": "deployed | ephemeral", "baseUrl": "…", "sha": "…" } },
+  "environment": { "baseUrl": "…", "role": "…", "startedByThisRepo": true, "browserProvider": "agent-browser | playwright | custom" },
   "scenario": [
-    { "step": 1, "priority": "P1", "action": "…", "expected": "…", "observed": "…", "result": "PASS", "screenshot": "step-01-…​.png", "before": "before-step-01-…​.png" },
-    { "step": 2, "priority": "P1", "action": "…", "expected": "…", "observed": "…", "result": "PASS", "screenshot": "step-02-…​.png", "noBefore": "new screen" }
+    { "step": 1, "priority": "P1", "action": "…", "expected": "…", "observed": "…", "result": "PASS", "screenshot": "step-01-…​.png" }
   ],
   "hasUiTest": false,
   "notes": ["…"]
@@ -34,14 +33,12 @@ proof. Omit empty notes and repeated descriptions of the PR.
 
 **Verdict:** {✅ PASS | ❌ FAIL | ⚠️ PARTIAL} — {changed behavior exercised and decisive observation or limit}.
 **Verified:** {branch} @ {headSha (short)}; `{baseUrl}`, role `{role}`, browser `{provider}`.
-**Before:** {base branch} @ {baseline sha (short)}; `{baseline baseUrl}` ({deployed | ephemeral}).
 
 | # / Priority | Route and action | Expected | Observed | Result / Evidence |
 |--------------|------------------|----------|----------|-------------------|
-| 1 / P1 | {route, setup, action} | {expected} | {observed} | {PASS / FAIL / not exercised; screenshot link; before link or `no before: <reason>`} |
+| 1 / P1 | {route, setup, action} | {expected} | {observed} | {PASS / FAIL / not exercised; screenshot link} |
 
 ### 📸 Screenshots
-{Per check on an existing screen, a `Before | After` pair (`references/fsh-before-after.md`); otherwise one image.}
 ![{screen and state; what this image proves}]({path or url})
 
 ### ⚠️ Not exercised
@@ -52,8 +49,8 @@ states, or environmental blockers; say what remains to be checked.}
 Never fabricate a PASS or omit a required failed/unexercised step to shorten the
 report. Report only observations; redact secrets, tokens, `.env` content, and
 non-demo credentials in text and screenshots. Omit unsafe screenshots and state
-the limitation. The JSON schema above remains unchanged apart from the optional
-`environment.baseline`, `before` and `noBefore` fields (FSH fork).
+the limitation. The JSON schema above remains unchanged.
+Before shots add optional fields and a line: `references/fsh-before-after.md` (FSH fork).
 
 ## Follow-up UI-test scenario (step 12)
 
