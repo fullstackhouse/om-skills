@@ -58,7 +58,7 @@ await import("./test-fsh-qa-evidence.mjs");
   assert.match(doc, /exactly one of `"before": "<file>"` or `"noBefore": "<reason>"`/, "every UI step says before or why not");
   // Each local app is used only when it was built from the commit it stands for.
   assert.match(doc, /`builtCommit`, that equals `\$MB`: else\s+`noBefore: "baseline unavailable \(stale build\)"`/, "stale baseline is refused");
-  assert.match(doc, /Before replaying,\s+check the build: [^.]*`builtCommit`[^.]*equals `\$TIP`\. Else [^.]*`noBefore: "head app unavailable \(stale build\)"`/, "stale head-app retake is refused");
+  assert.match(doc, /Before replaying,\s+check the build: [^.]*`builtCommit`[^.]*equals `\$TIP`\. Else delete that step's `before-<after file>` and\s+publish the preview's after crop alone with `noBefore: "head app unavailable \(stale build\)"`/, "stale head-app retake is refused, and its before crop is not paired");
   assert.match(doc, /`environment\.afterLocal` = `\{ "baseUrl", "sha" \}`/, "a retake records its app");
   assert.match(doc, /`\*\*After \(local\):\*\* \{branch\} @ \{afterLocal sha\}; \{afterLocal baseUrl\}` line, omitted without `environment\.afterLocal`/, "report.md names the retake's app");
   assert.match(read("skills/om-auto-qa-pr/references/report-templates.md"), /Before shots and local after retakes add optional fields and lines: `references\/fsh-before-after\.md`/, "the template points to it");

@@ -57,8 +57,8 @@ that check's after crop from a local app at the change's head: after the before 
 baseline, restore dependencies in the change's worktree as `references/worktree-setup.md` does, boot
 `om-prepare-test-env --force-rebuild` there, replay the same steps, then stop it. Before replaying,
 check the build: its descriptor's `startedAt` is after that boot and its `builtCommit` (none recorded:
-the worktree's `git rev-parse HEAD`) equals `$TIP`. Else publish the preview's after crop alone with
-`noBefore: "head app unavailable (stale build)"`. Record `"afterSource": "local"` on each retaken
+the worktree's `git rev-parse HEAD`) equals `$TIP`. Else delete that step's `before-<after file>` and
+publish the preview's after crop alone with `noBefore: "head app unavailable (stale build)"`. Record `"afterSource": "local"` on each retaken
 step and `environment.afterLocal` = `{ "baseUrl", "sha" }`.
 
 The local apps this procedure boots are the only hosts besides `BASE_URL` QA may drive, for these
