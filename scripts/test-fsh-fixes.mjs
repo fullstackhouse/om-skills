@@ -50,6 +50,26 @@ await import("./test-fsh-qa-evidence.mjs");
   assert.match(doc, /Never pair with a stand-in/, "unreachable states publish alone");
   assert.match(doc, /new in this PR/, "and say so");
   assert.match(doc, /Register each local app in step 13's trap/, "the baseline is torn down");
+  // Pairing rules.
+  assert.match(doc, /A check pairs when \*\*the same locator resolves on both builds and shows the same records\*\*/, "pairs need the same locator and records");
+  assert.match(doc, /same locator, viewport, locale and role on both\s+sides/, "pairs are like-for-like crops");
+  assert.match(doc, /"noBefore": "new in this PR: /, "a new state records why it has no before");
+  assert.match(doc, /"noBefore": "API-only"/, "API-only checks have no before");
+  assert.match(doc, /exactly one of `"before": "<file>"` or `"noBefore": "<reason>"`/, "every UI step says before or why not");
+  // Each local app is used only when it was built from the commit it stands for.
+  assert.match(doc, /`builtCommit`, that equals `\$MB`: else\s+`noBefore: "baseline unavailable \(stale build\)"`/, "stale baseline is refused");
+  assert.match(doc, /Before replaying,\s+check the build: [^.]*`builtCommit`[^.]*equals `\$TIP`\. Else [^.]*`noBefore: "head app unavailable \(stale build\)"`/, "stale head-app retake is refused");
+  assert.match(doc, /`environment\.afterLocal` = `\{ "baseUrl", "sha" \}`/, "a retake records its app");
+  assert.match(doc, /`\*\*After \(local\):\*\* \{branch\} @ \{afterLocal sha\}; \{afterLocal baseUrl\}` line, omitted without `environment\.afterLocal`/, "report.md names the retake's app");
+  assert.match(read("skills/om-auto-qa-pr/references/report-templates.md"), /Before shots and local after retakes add optional fields and lines: `references\/fsh-before-after\.md`/, "the template points to it");
+  // The doc's stacking rule matches the helper, and the helper's usage says so (both copies).
+  const { PAIR_COLUMN_MAX_WIDTH } = await import("../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs");
+  assert.match(doc, new RegExp(`Before above After when either image is wider than ${PAIR_COLUMN_MAX_WIDTH} px or\\s+not a PNG`), "fsh-before-after.md: stacking threshold matches the helper");
+  for (const path of ["skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs", ".ai/trackers/github-qa-evidence.mjs"]) {
+    const usage = read(path).match(/const USAGE = `([\s\S]*?)`/)?.[1];
+    assert.ok(usage, `${path}: USAGE not found`);
+    assert.match(usage, new RegExp(`the pair stacks \\(Before above After\\) when either image is wider than\\s+${PAIR_COLUMN_MAX_WIDTH} px`), `${path}: usage says wide pairs stack`);
+  }
 }
 
 // --- om-auto-qa-pr review-first gate: FSH signals (references/fsh-review-gate.md) ---

@@ -6,6 +6,7 @@
 // images and a README.md that embeds them to a history-free `qa-evidence-pr-<n>` branch, then
 // comments a link to that page. GitHub renders the page with the viewer's own login, so it works
 // in private repositories too; in a public one the comment also embeds the images directly.
+// before-<file> pairs with <file>: side by side, or stacked when either image is wider than 800 px.
 //
 // Dependency-free (Node 20+ and the gh CLI). Installed next to the descriptor as
 // .ai/trackers/github-qa-evidence.mjs. The pure helpers are exported for the tests.
@@ -343,8 +344,9 @@ const USAGE = `Usage (run from the repository root):
        [--captions <json file or inline JSON>] [--comment-file <md>] [--replace] <image...>
     Writes the images and an embedding README.md to the history-free branch qa-evidence-pr-<n>
     (or qa-evidence-<slug>). An existing page gains a dated round section; --replace starts it
-    over. An image named before-<file> pairs with <file> at <file>'s place, under its caption: a
-    Before | After table when both are PNGs at most 800 px wide, else Before above After.
+    over. An image named before-<file> pairs with <file> at <file>'s place, under its caption, in a
+    Before | After table; the pair stacks (Before above After) when either image is wider than
+    800 px or not a PNG.
     With --pr and --comment-file, comments the body plus a link to the page on the PR.
     Prints "page: <url>", then "comment: <url>" when it commented.
   node .ai/trackers/github-qa-evidence.mjs check (--pr <n> | --slug <slug> | --branch <b>)
