@@ -139,5 +139,6 @@ as an ordinary PR.
   data, same element crop, same viewport. A state the base can't reach is published alone as "new in
   this PR", never paired with a stand-in. The helper renders `before-<file>` with `<file>` as one
   `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header) or
-  not a PNG. The browser descriptors' **screenshot** takes an optional element to crop to.
-  Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
+  not a PNG. The browser descriptors' **screenshot** takes an optional element to crop to. A local
+  app is used only when built from the commit it stands for: the merge-base, or the PR head for a
+  preview-mode after retake. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
