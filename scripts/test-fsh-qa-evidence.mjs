@@ -20,6 +20,7 @@ import {
   linkPath,
   nextRoundDir,
   pairImages,
+  pngWidth,
   planRebuild,
   renderComment,
   renderEvidencePage,
@@ -30,6 +31,8 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url))
 const SCRIPT = join(root, 'skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs')
 const REPO = 'owner/app'
+// The first 24 bytes of a PNG: signature, then the IHDR chunk's length, type and width.
+const png = (width) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([width >>> 24, (width >>> 16) & 255, (width >>> 8) & 255, width & 255]), Buffer.alloc(8)])
 
 test('captions come from file names without step prefixes', () => {
   assert.equal(captionFromFilename('step-03-sourcing-filter-applied.png'), 'Sourcing filter applied')
@@ -70,8 +73,8 @@ test('the comment links the page and embeds images only when given', () => {
 
 test('a before-<file> shot pairs with <file> as a Before | After table; the rest stay single', () => {
   const images = [
-    { file: 'before-01-list.png', caption: 'List' },
-    { file: '01-list.png', caption: 'Order | list' },
+    { file: 'before-01-list.png', caption: 'List', width: 640 },
+    { file: '01-list.png', caption: 'Order | list', width: 640 },
     { file: '02-new-tab.png', caption: 'New tab' },
     { file: 'before-03-gone.png', caption: 'Gone' },
   ]
@@ -90,7 +93,7 @@ test('a before-<file> shot pairs with <file> as a Before | After table; the rest
   const files = images.map((image) => image.file)
   assert.deepEqual(findUnembedded({ images: files, markdown: new Map([['README.md', page]]), repoSlug: REPO }), [], 'paired cells count as embedded')
   assert.match(appendEvidenceRound(page, { heading: 'r2', dir: 'round-2', images: images.slice(0, 2) }), /### Order \| list\n\n\| Before \| After \|\n\| --- \| --- \|\n\| !\[Before: Order \\\| list\]\(\.\/round-2\/before-01-list\.png\) \| !\[After: Order \\\| list\]\(\.\/round-2\/01-list\.png\) \|\n$/)
-  assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ file: '01-a.png', caption: 'A', url: 'https://raw/a' }, { file: 'before-01-a.png', caption: 'x', url: 'https://raw/b' }] }), /\| !\[Before: A\]\(https:\/\/raw\/b\) \| !\[After: A\]\(https:\/\/raw\/a\) \|\n$/)
+  assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ file: '01-a.png', caption: 'A', width: 400, url: 'https://raw/a' }, { file: 'before-01-a.png', caption: 'x', width: 400, url: 'https://raw/b' }] }), /\| !\[Before: A\]\(https:\/\/raw\/b\) \| !\[After: A\]\(https:\/\/raw\/a\) \|\n$/)
 })
 
 test('a sorted file list keeps step order: each pair sits at its after shot', () => {
@@ -100,6 +103,19 @@ test('a sorted file list keeps step order: each pair sits at its after shot', ()
     ['before-step-01-a.png+step-01-a.png', 'step-02-b.png', 'before-step-03-c.png+step-03-c.png'])
   assert.deepEqual(order(['before-before-x.png', 'before-x.png', 'x.png']), ['before-before-x.png', 'before-x.png+x.png'], 'a chained name never drops an image')
   assert.deepEqual(order(['before-only.png']), ['before-only.png'])
+})
+
+test('a pair wider than a table column, or of unknown width, stacks Before above After', () => {
+  assert.equal(pngWidth(png(1280)), 1280)
+  assert.equal(pngWidth(Buffer.from('not a png at all, just some bytes')), null)
+  assert.equal(pngWidth(png(1280).subarray(0, 20)), null, 'a truncated header has no width')
+  const pair = (before, after) => renderEvidencePage({ title: 't', intro: '', images: [{ file: 'before-a.png', caption: 'A', width: before }, { file: 'a.png', caption: 'A', width: after }] })
+  assert.match(pair(800, 800), /\| Before \| After \|/, 'up to 800 px sits side by side')
+  const stacked = '## A\n\n**Before**\n\n![Before: A](./before-a.png)\n\n**After**\n\n![After: A](./a.png)\n'
+  assert.ok(pair(801, 400).endsWith(stacked), 'a wide before stacks')
+  assert.ok(pair(400, 1280).endsWith(stacked), 'a wide after stacks')
+  assert.ok(pair(null, 400).endsWith(stacked), 'an unknown width stacks')
+  assert.deepEqual(findUnembedded({ images: ['before-a.png', 'a.png'], markdown: new Map([['README.md', pair(1280, 1280)]]), repoSlug: REPO }), [])
 })
 
 test('link targets resolve relative paths and links into the same repo', () => {
@@ -277,7 +293,7 @@ function sandbox({ isPrivate = true } = {}) {
     repo: REPO, private: isPrivate, calls: [], comments: [], blobs: {},
     trees: { t0: mainTree }, commits: { c0: { tree: 't0', parents: [] } }, refs: { main: 'c0' },
   }))
-  for (const name of ['01-login.png', '02-locked.png', 'Screenshot 1 at 10.15 (2).png']) writeFileSync(join(dir, name), `png ${name}`)
+  for (const name of ['01-login.png', '02-locked.png', 'Screenshot 1 at 10.15 (2).png']) writeFileSync(join(dir, name), Buffer.concat([png(600), Buffer.from(name)]))
   writeFileSync(join(dir, 'comment.md'), '🤖 `om-auto-qa-pr` — evidence\n\nQA passed.\n')
   const run = (...args) => spawnSync(process.execPath, [SCRIPT, '--repo', REPO, ...args], {
     cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_GH_STATE: state },
@@ -332,7 +348,7 @@ test('a public repo also embeds the images in the comment, pinned to the commit'
     const state = box.read()
     const commit = state.refs['qa-evidence-pr-3']
     assert.match(state.comments[0].body, new RegExp(`!\\[Login\\]\\(https://raw\\.githubusercontent\\.com/owner/app/${commit}/01-login\\.png\\)`))
-    writeFileSync(join(box.dir, 'before-02-locked.png'), 'png before')
+    writeFileSync(join(box.dir, 'before-02-locked.png'), png(600))
     const paired = box.run('publish', '--pr', '3', '--comment-file', 'comment.md', 'before-02-locked.png', '02-locked.png')
     assert.equal(paired.status, 0, paired.stderr)
     const next = box.read()
@@ -347,13 +363,28 @@ test('a public repo also embeds the images in the comment, pinned to the commit'
 test('publish pairs a before shot with its after shot and the page passes check', () => {
   const box = sandbox()
   try {
-    writeFileSync(join(box.dir, 'before-01-login.png'), 'png before')
+    writeFileSync(join(box.dir, 'before-01-login.png'), png(600))
     const result = box.run('publish', '--slug', 'pair-test', 'before-01-login.png', '01-login.png', '02-locked.png')
     assert.equal(result.status, 0, result.stderr)
     assert.equal(box.text('qa-evidence-pair-test', 'README.md'), '# pair-test screenshots\n\n## Login\n\n| Before | After |\n| --- | --- |\n| ![Before: Login](./before-01-login.png) | ![After: Login](./01-login.png) |\n\n## Locked\n\n![Locked](./02-locked.png)\n')
     const check = box.run('check', '--slug', 'pair-test')
     assert.equal(check.status, 0, check.stderr)
     assert.match(check.stdout, /ok \(3 screenshots embedded\)/)
+  } finally {
+    box.done()
+  }
+})
+
+test('publish reads each PNG width: narrow crops pair in a table, full-page shots stack', () => {
+  const box = sandbox()
+  try {
+    writeFileSync(join(box.dir, 'before-03-list.png'), png(720))
+    writeFileSync(join(box.dir, '03-list.png'), png(720))
+    writeFileSync(join(box.dir, 'before-04-page.png'), png(1280))
+    writeFileSync(join(box.dir, '04-page.png'), png(1280))
+    const result = box.run('publish', '--slug', 'widths', 'before-03-list.png', '03-list.png', 'before-04-page.png', '04-page.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(box.text('qa-evidence-widths', 'README.md'), '# widths screenshots\n\n## List\n\n| Before | After |\n| --- | --- |\n| ![Before: List](./before-03-list.png) | ![After: List](./03-list.png) |\n\n## Page\n\n**Before**\n\n![Before: Page](./before-04-page.png)\n\n**After**\n\n![After: Page](./04-page.png)\n')
   } finally {
     box.done()
   }

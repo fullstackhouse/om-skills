@@ -94,9 +94,30 @@ export function pairImages(images) {
 }
 
 // The image part of an entry: one embed, or a two-column Before | After table.
+// A table column is about half the page wide, so a pair sits side by side only while both images
+// fit one: wider (or of unknown width, e.g. not a PNG) stacks Before above After, each full width.
+export const PAIR_COLUMN_MAX_WIDTH = 800
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+// Pixel width from a PNG's IHDR chunk (it always comes first); null for anything else.
+export function pngWidth(buffer) {
+  if (buffer.length < 24 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE) || buffer.toString('latin1', 12, 16) !== 'IHDR') return null
+  return buffer.readUInt32BE(16)
+}
+
+function fitsColumn(image) {
+  return Number.isInteger(image.width) && image.width <= PAIR_COLUMN_MAX_WIDTH
+}
+
+// The image part of an entry: one embed, a Before | After table, or Before above After.
 export function entryImages(entry, src) {
   if (!entry.before) return [`![${altText(entry.caption)}](${src(entry.image)})`]
-  const cell = (side, image) => `![${altText(`${side}: ${entry.caption}`).replace(/\|/g, '\\|')}](${src(image)})`
+  const embed = (side, image) => `![${altText(`${side}: ${entry.caption}`)}](${src(image)})`
+  if (!fitsColumn(entry.before) || !fitsColumn(entry.after)) {
+    return ['**Before**', '', embed('Before', entry.before), '', '**After**', '', embed('After', entry.after)]
+  }
+  const cell = (side, image) => embed(side, image).replace(/\|/g, '\\|')
   return ['| Before | After |', '| --- | --- |', `| ${cell('Before', entry.before)} | ${cell('After', entry.after)} |`]
 }
 
@@ -322,8 +343,8 @@ const USAGE = `Usage (run from the repository root):
        [--captions <json file or inline JSON>] [--comment-file <md>] [--replace] <image...>
     Writes the images and an embedding README.md to the history-free branch qa-evidence-pr-<n>
     (or qa-evidence-<slug>). An existing page gains a dated round section; --replace starts it
-    over. An image named before-<file> pairs with <file> as a Before | After table, at <file>'s
-    place and under its caption.
+    over. An image named before-<file> pairs with <file> at <file>'s place, under its caption: a
+    Before | After table when both are PNGs at most 800 px wide, else Before above After.
     With --pr and --comment-file, comments the body plus a link to the page on the PR.
     Prints "page: <url>", then "comment: <url>" when it commented.
   node .ai/trackers/github-qa-evidence.mjs check (--pr <n> | --slug <slug> | --branch <b>)
@@ -461,7 +482,8 @@ function publish(repo, options, imagePaths) {
     : {}
   const images = imagePaths.map((imagePath) => {
     const file = path.basename(imagePath)
-    return { file, caption: String(captions[file] ?? captionFromFilename(file)).replace(/\s+/g, ' ').trim(), sha: createBlob(repo, fs.readFileSync(imagePath)) }
+    const buffer = fs.readFileSync(imagePath)
+    return { file, caption: String(captions[file] ?? captionFromFilename(file)).replace(/\s+/g, ' ').trim(), width: pngWidth(buffer), sha: createBlob(repo, buffer) }
   })
   const intro = options['intro-file'] ? fs.readFileSync(options['intro-file'], 'utf8') : ''
   const label = options.pr ? `PR #${options.pr}` : options.slug
@@ -497,7 +519,7 @@ function publish(repo, options, imagePaths) {
     // A public repository serves raw files to anyone, so the comment can show the images too.
     // Pin them to this commit: a later round or --replace must not change what this comment shows.
     const isPrivate = api(`repos/${repo}`).private !== false
-    const inlineImages = isPrivate ? [] : placed.map(({ file, caption, path: filePath }) => ({ file, caption, url: `https://raw.githubusercontent.com/${repo}/${commit}/${linkPath(filePath)}` }))
+    const inlineImages = isPrivate ? [] : placed.map(({ file, caption, width, path: filePath }) => ({ file, caption, width, url: `https://raw.githubusercontent.com/${repo}/${commit}/${linkPath(filePath)}` }))
     const body = renderComment({ body: fs.readFileSync(options['comment-file'], 'utf8'), pageUrl: url, inlineImages })
     const commentUrl = gh(['pr', 'comment', String(options.pr), '--repo', repo, '--body-file', '-'], body).trim().split('\n').pop()
     console.log(`comment: ${commentUrl}`)

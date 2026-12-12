@@ -134,10 +134,9 @@ as an ordinary PR.
   anyone for a GitHub approval on such a PR. The QA gate, holds, CI and conflicts still stop the
   merge. Spec: `references/fsh-review-bypass.md` in each of those skills.
 - **Before/after screenshot pairs** (`om-auto-qa-pr`, GitHub **attach-image-evidence**). Every
-  check on a screen the base branch already has gets a before shot from the merge-base (same record,
-  viewport and state). The source is a deployed base-branch instance when the preview descriptor's
-  optional **baseline** operation names one, its commit changed none of the PR's files since the
-  merge-base, and the state is reachable read-only; otherwise an app booted from the merge-base after
-  the change's local app stops. New screens, API-only checks and states the base can't reach say
-  `no before: <reason>`. The helper renders `before-<file>` with `<file>` as one `Before | After`
-  table. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
+  check on a screen the base branch already has gets a before shot in the same run, from an app
+  booted at the merge-base with the same seed, replaying the same fixture and action steps: same
+  data, same locator crop, same viewport. A state the base can't reach is published alone as "new in
+  this PR", never paired with a stand-in. The helper renders `before-<file>` with `<file>` as one
+  `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header).
+  Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
