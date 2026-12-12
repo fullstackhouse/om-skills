@@ -1005,6 +1005,15 @@ legacy Dashboard line on their next safe update. Dashboard access remains local.
 
 Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
 
+### 2026-12-12: Before/after screenshot pairs in browser QA (FSH fork)
+
+**Install the new `.ai/trackers/github-qa-evidence.mjs`** (`om-apply-upgrade-notes` copies it). It
+renders a `before-<file>` image with `<file>` as one `Before | After` table; nothing else changes,
+and an unpaired `before-` image renders on its own as before. `om-auto-qa-pr` now captures those
+before shots from the base branch. To use your deployed base-branch instance instead of booting an
+app from the base commit, name its URL and how to read its deployed commit in
+`.ai/skills/om-auto-qa-pr/SKILL.md`. Reference: `references/fsh-before-after.md` in that skill.
+
 ### 2026-12-11: `reviewBypassAuthors` lets listed authors merge without peer review (FSH fork)
 
 **No action unless your merge queue exempts authors from review.** Then list their logins in

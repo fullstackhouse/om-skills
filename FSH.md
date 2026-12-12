@@ -133,3 +133,9 @@ as an ordinary PR.
   approval, and `om-auto-merge-buddy` skips a config-required independent approval. No skill asks
   anyone for a GitHub approval on such a PR. The QA gate, holds, CI and conflicts still stop the
   merge. Spec: `references/fsh-review-bypass.md` in each of those skills.
+- **Before/after screenshot pairs** (`om-auto-qa-pr`, GitHub **attach-image-evidence**). Every
+  check on a screen the base branch already has gets a before shot from the base (same record,
+  viewport and state), from the repo's deployed base-branch instance when it serves the merge-base
+  and holds the record, else an app booted from the base commit. New screens, API-only checks and
+  states the base can't reach say `no before: <reason>`. The helper renders `before-<file>` with
+  `<file>` as one `Before | After` table. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.

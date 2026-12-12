@@ -19,6 +19,7 @@ import {
   isEvidencePage,
   linkPath,
   nextRoundDir,
+  pairImages,
   planRebuild,
   renderComment,
   renderEvidencePage,
@@ -65,6 +66,31 @@ test('a published page embeds every image under its caption', () => {
 test('the comment links the page and embeds images only when given', () => {
   assert.equal(renderComment({ body: 'QA passed.\n\n', pageUrl: 'https://x/p' }), 'QA passed.\n\n**[Open the screenshots](https://x/p)**\n')
   assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ caption: 'Login', url: 'https://raw/x.png' }] }), /\n\n!\[Login\]\(https:\/\/raw\/x\.png\)\n$/)
+})
+
+test('a before-<file> shot pairs with <file> as a Before | After table; the rest stay single', () => {
+  const images = [
+    { file: 'before-01-list.png', caption: 'List' },
+    { file: '01-list.png', caption: 'Order | list' },
+    { file: '02-new-tab.png', caption: 'New tab' },
+    { file: 'before-03-gone.png', caption: 'Gone' },
+  ]
+  assert.deepEqual(pairImages(images).map((entry) => entry.before ? [entry.caption, entry.before.file, entry.after.file] : [entry.caption, entry.image.file]), [
+    ['Order | list', 'before-01-list.png', '01-list.png'],
+    ['New tab', '02-new-tab.png'],
+    ['Gone', 'before-03-gone.png'],
+  ])
+  const page = renderEvidencePage({ title: 'PR #1 screenshots', intro: '', images })
+  assert.equal(page, [
+    '# PR #1 screenshots', '', '## Order | list', '',
+    '| Before | After |', '| --- | --- |',
+    '| ![Before: Order \\| list](./before-01-list.png) | ![After: Order \\| list](./01-list.png) |', '',
+    '## New tab', '', '![New tab](./02-new-tab.png)', '', '## Gone', '', '![Gone](./before-03-gone.png)', '',
+  ].join('\n'))
+  const files = images.map((image) => image.file)
+  assert.deepEqual(findUnembedded({ images: files, markdown: new Map([['README.md', page]]), repoSlug: REPO }), [], 'paired cells count as embedded')
+  assert.match(appendEvidenceRound(page, { heading: 'r2', dir: 'round-2', images: images.slice(0, 2) }), /### Order \| list\n\n\| Before \| After \|\n\| --- \| --- \|\n\| !\[Before: Order \\\| list\]\(\.\/round-2\/before-01-list\.png\) \| !\[After: Order \\\| list\]\(\.\/round-2\/01-list\.png\) \|\n$/)
+  assert.match(renderComment({ body: 'b', pageUrl: 'u', inlineImages: [{ file: '01-a.png', caption: 'A', url: 'https://raw/a' }, { file: 'before-01-a.png', caption: 'x', url: 'https://raw/b' }] }), /\| !\[Before: A\]\(https:\/\/raw\/b\) \| !\[After: A\]\(https:\/\/raw\/a\) \|\n$/)
 })
 
 test('link targets resolve relative paths and links into the same repo', () => {
@@ -297,6 +323,21 @@ test('a public repo also embeds the images in the comment, pinned to the commit'
     const state = box.read()
     const commit = state.refs['qa-evidence-pr-3']
     assert.match(state.comments[0].body, new RegExp(`!\\[Login\\]\\(https://raw\\.githubusercontent\\.com/owner/app/${commit}/01-login\\.png\\)`))
+  } finally {
+    box.done()
+  }
+})
+
+test('publish pairs a before shot with its after shot and the page passes check', () => {
+  const box = sandbox()
+  try {
+    writeFileSync(join(box.dir, 'before-01-login.png'), 'png before')
+    const result = box.run('publish', '--slug', 'pair-test', 'before-01-login.png', '01-login.png', '02-locked.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(box.text('qa-evidence-pair-test', 'README.md'), '# pair-test screenshots\n\n## Login\n\n| Before | After |\n| --- | --- |\n| ![Before: Login](./before-01-login.png) | ![After: Login](./01-login.png) |\n\n## Locked\n\n![Locked](./02-locked.png)\n')
+    const check = box.run('check', '--slug', 'pair-test')
+    assert.equal(check.status, 0, check.stderr)
+    assert.match(check.stdout, /ok \(3 screenshots embedded\)/)
   } finally {
     box.done()
   }

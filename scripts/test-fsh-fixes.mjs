@@ -37,6 +37,14 @@ label_exists '${label}'
 // --- attach-image-evidence helper (GitHub descriptor): node:test cases, reported at exit ---
 await import("./test-fsh-qa-evidence.mjs");
 
+// --- om-auto-qa-pr before/after pairs: the skill names before shots the way the helper pairs them ---
+{
+  const { BEFORE_PREFIX } = await import("../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs");
+  const doc = read("skills/om-auto-qa-pr/references/fsh-before-after.md");
+  assert.ok(doc.includes(`\`${BEFORE_PREFIX}<after file>\``), "fsh-before-after.md: before shots use the helper's prefix");
+  assert.match(read("skills/om-auto-qa-pr/SKILL.md"), /references\/fsh-before-after\.md/, "om-auto-qa-pr links its before/after procedure");
+}
+
 // --- om-auto-qa-pr review-first gate: FSH signals (references/fsh-review-gate.md) ---
 const gateDoc = read("skills/om-auto-qa-pr/references/fsh-review-gate.md");
 const gate = gateDoc.match(/```bash\n([\s\S]*?)```/)?.[1];
