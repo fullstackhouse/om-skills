@@ -58,9 +58,19 @@ await import("./test-fsh-qa-evidence.mjs");
   assert.match(doc, /exactly one of `"before": "<file>"` or `"noBefore": "<reason>"`/, "every UI step says before or why not");
   // Each local app is used only when it was built from the commit it stands for.
   assert.match(doc, /`builtCommit`, that equals `\$MB`: else\s+`noBefore: "baseline unavailable \(stale build\)"`/, "stale baseline is refused");
-  assert.match(doc, /Before replaying,\s+check the build: [^.]*`builtCommit`[^.]*equals `\$TIP`\. Else delete that step's `before-<after file>` and\s+publish the preview's after crop alone with `noBefore: "head app unavailable \(stale build\)"`/, "stale head-app retake is refused, and its before crop is not paired");
-  assert.match(doc, /`environment\.afterLocal` = `\{ "baseUrl", "sha" \}`/, "a retake records its app");
-  assert.match(doc, /`\*\*After \(local\):\*\* \{branch\} @ \{afterLocal sha\}; \{afterLocal baseUrl\}` line, omitted without `environment\.afterLocal`/, "report.md names the retake's app");
+  assert.match(doc, /`builtCommit` \(none recorded: the\s+worktree's `git rev-parse HEAD`\) equals `\$TIP`; else\s+`noBefore: "head app unavailable \(stale build\)"`/, "stale head-app retake is refused");
+  // A failure says what failed, and leaves no before crop the helper could pair.
+  assert.match(doc, /When either fails:\s+`noBefore: "baseline boot failed \(<its error line>\)"`/, "a failed baseline boot is not a stale build");
+  assert.match(doc, /When the restore\s+or boot fails: `noBefore: "head app boot failed \(<its error line>\)"`/, "a failed head-app boot is not a stale build");
+  assert.match(doc, /When a replayed step fails on either app, that check gets\s+`noBefore: "replay failed at step N"`/, "a failed replay says where");
+  assert.match(doc, /A retake that fails, a failed replay included,\s+publishes the preview's after crop alone/, "a failed retake keeps the preview's after crop");
+  assert.match(doc, new RegExp(`A step with \`noBefore\` keeps no before shot: delete its \`${BEFORE_PREFIX}<after file>\` if one was saved`), "no orphaned before crop is paired");
+  assert.match(doc, /Record `"afterSource": "local"` on each kept retake and,\s+when there is one, `environment\.afterLocal` = `\{ "baseUrl", "sha" \}`/, "only a kept retake records the local app");
+  assert.match(doc, /Any other failure on the way to a pair \(a sign-in, the screenshot, an empty crop\) gets\s+`noBefore: "baseline unavailable \(<its error line>\)"`, or on the retake\s+`noBefore: "head app unavailable \(<its error line>\)"`/, "every other failure still has a reason");
+  assert.match(doc, /`\*\*After \(local\):\*\* \{branch\} @ \{afterLocal sha \(short\)\}; \{afterLocal baseUrl\}` line, omitted\s+without `environment\.afterLocal`/, "report.md names the retake's app");
+  assert.match(doc, /`\*\*Before:\*\* \{base\} @ \{merge-base sha \(short\)\}; \{baseline baseUrl\}`/, "report.md names the baseline");
+  assert.match(doc, /`report\.json` keeps full SHAs/, "SHA length is stated");
+  assert.match(read("FSH.md"), /where it records `builtCommit`,\s+the commit it stands for/, "FSH.md: the baseline commit check is conditional");
   assert.match(read("skills/om-auto-qa-pr/references/report-templates.md"), /Before shots and local after retakes add optional fields and lines: `references\/fsh-before-after\.md`/, "the template points to it");
   // The doc's stacking rule matches the helper, and the helper's usage says so (both copies).
   const { PAIR_COLUMN_MAX_WIDTH } = await import("../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs");
@@ -68,7 +78,8 @@ await import("./test-fsh-qa-evidence.mjs");
   for (const path of ["skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs", ".ai/trackers/github-qa-evidence.mjs"]) {
     const usage = read(path).match(/const USAGE = `([\s\S]*?)`/)?.[1];
     assert.ok(usage, `${path}: USAGE not found`);
-    assert.match(usage, new RegExp(`the pair stacks \\(Before above After\\) when either image is wider than\\s+${PAIR_COLUMN_MAX_WIDTH} px`), `${path}: usage says wide pairs stack`);
+    assert.match(usage, new RegExp(`the pair stacks \\(Before above After\\) when either image is wider than\\s+${PAIR_COLUMN_MAX_WIDTH} px or not a PNG`), `${path}: usage says wide pairs stack`);
+    assert.match(read(path), new RegExp(`^// before-<file> pairs with <file>: [^\\n]*wider than ${PAIR_COLUMN_MAX_WIDTH} px\\n// or not a PNG\\.`, "m"), `${path}: header says when pairs stack`);
   }
 }
 
