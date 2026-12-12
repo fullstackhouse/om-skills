@@ -44,7 +44,7 @@ await import("./test-fsh-qa-evidence.mjs");
   assert.ok(doc.includes(`/${BEFORE_PREFIX}<after file>\``), "fsh-before-after.md: before shots use the helper's prefix");
   // The second host is allowed only where each "drive only" rule lives, and only the local merge-base app.
   assert.match(read("skills/om-auto-qa-pr/SKILL.md"), /drive only `BASE_URL`;\s+before shots: `references\/fsh-before-after\.md`/, "step 9 names the before-shot exception");
-  assert.match(read("skills/om-auto-qa-pr/references/driving-scenario.md"), /Drive only `BASE_URL` \(and,\s+for before shots only, the baseline/, "driving-scenario names it");
+  assert.match(read("skills/om-auto-qa-pr/references/driving-scenario.md"), /Drive only `BASE_URL` \(and,\s+for before\/after crops only, the local apps/, "driving-scenario names it");
   assert.match(read("skills/om-auto-qa-pr/references/fsh-preview-env.md"), /except the local apps `references\/fsh-before-after\.md` boots/, "preview mode names it");
   assert.doesNotMatch(doc, /deployed|demo instance/i, "one baseline path: an app booted from the merge-base");
   assert.match(doc, /Never pair with a stand-in/, "unreachable states publish alone");

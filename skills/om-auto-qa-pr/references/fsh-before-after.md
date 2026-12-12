@@ -23,7 +23,7 @@ with `"noBefore": "new in this PR: task row menu"`. An API-only check has no scr
 
 - **Crop to what changed.** A paired shot is the browser descriptor's **screenshot** of one element
   (the changed section, table, dialog or header): same locator, viewport, locale and role on both
-  sides, at device scale 1. Name the after crop `step-NN-<slug>.png`; a full-page context shot of the
+  sides, at the provider's default device scale (1). Name the after crop `step-NN-<slug>.png`; a full-page context shot of the
   same step is `step-NN-<slug>-page.png` and publishes alone. A descriptor that cannot crop (an older
   copy: re-sync it) yields full-page shots, which still pair, stacked.
 - **Same data.** Both sides start from the same seed. Replay on the baseline every fixture and action
@@ -54,16 +54,18 @@ repo-local extension may name the repo's own command). Use the app only when its
 **Preview mode.** The after crops come from the preview while a pair's crops show the same records
 on both sides. When they don't (the preview was seeded at its first deploy, or edited since), retake
 that check's after crop from a local app at the change's head: after the before shots, stop the
-baseline, boot `om-prepare-test-env --force-rebuild` in the change's worktree, replay the same steps,
-then stop it. Record `"afterSource": "local"` on that step.
+baseline, restore dependencies in the change's worktree as `references/worktree-setup.md` does, boot
+`om-prepare-test-env --force-rebuild` there, replay the same steps, then stop it. Record
+`"afterSource": "local"` on that step and `environment.afterLocal` = `{ "baseUrl", "sha" }`.
 
 The local apps this procedure boots are the only hosts besides `BASE_URL` QA may drive, for these
 crops only. Cost (assumed, not measured): one more app boot per run, two in preview mode when the
 preview's data has drifted.
 
 **Teardown.** Register each local app in step 13's trap the moment you boot it: run
-`om-prepare-test-env --stop` inside its worktree, then `git worktree remove --force "$BASE_WT"`.
-With `--keep-env`, do neither and print the worktree paths.
+`om-prepare-test-env --stop` inside its worktree, then remove `$BASE_WT` (the only worktree this
+procedure creates) with `git worktree remove --force "$BASE_WT"`. With `--keep-env`, do neither and
+print `$BASE_WT`.
 
 ## Report
 

@@ -136,8 +136,8 @@ as an ordinary PR.
 - **Before/after screenshot pairs** (`om-auto-qa-pr`, GitHub **attach-image-evidence**). Every
   check on a screen the base branch already has gets a before shot in the same run, from an app
   booted at the merge-base with the same seed, replaying the same fixture and action steps: same
-  data, same locator crop, same viewport. A state the base can't reach is published alone as "new in
+  data, same element crop, same viewport. A state the base can't reach is published alone as "new in
   this PR", never paired with a stand-in. The helper renders `before-<file>` with `<file>` as one
-  `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header) or not a PNG. The browser
-  descriptors' **screenshot** takes an optional element to crop to.
+  `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header) or
+  not a PNG. The browser descriptors' **screenshot** takes an optional element to crop to.
   Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
