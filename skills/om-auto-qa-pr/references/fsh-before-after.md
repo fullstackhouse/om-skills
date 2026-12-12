@@ -19,9 +19,12 @@ repetition: none for perf timings or the 10 attempts of an intermittent check. S
 
 ```bash
 BASE=<--base, or the PR's baseRefName>
-TIP=$PR_HEAD_SHA            # PR mode; local mode: TIP=HEAD, and drop "$TIP" below to include uncommitted files
+TIP=<step 4's headRefOid>   # local mode: TIP=HEAD
 git fetch -q origin "$BASE"
 MB=$(git merge-base "origin/$BASE" "$TIP")    # the change's base commit
+# The change's files: PR mode
+changed() { git diff --name-only --no-renames -z "$MB" "$TIP"; }
+# local mode, uncommitted edits included: changed() { git diff --name-only --no-renames -z "$MB"; }
 ```
 
 ## Baseline source, in order
@@ -34,7 +37,7 @@ MB=$(git merge-base "origin/$BASE" "$TIP")    # the change's base commit
      ```bash
      git cat-file -e "$D^{commit}" && git merge-base --is-ancestor "$D" "origin/$BASE" &&
        git merge-base --is-ancestor "$MB" "$D" &&
-       git diff --name-only --no-renames -z "$MB" "$TIP" | xargs -0 git diff --quiet "$MB" "$D" --
+       changed | xargs -0 git diff --quiet "$MB" "$D" --
      ```
    - every before shot it must give is **read-only**: run the descriptor's **login** with `BASE_URL`
      set to the baseline URL, then
@@ -44,14 +47,14 @@ MB=$(git merge-base "origin/$BASE" "$TIP")    # the change's base commit
      descriptor's data rules allow the screenshot. With none, screenshot only seeded demo records.
 2. **An ephemeral app from the merge-base.** Both apps want the same ports, so capture every after
    shot first. When this run started the change's local environment and `--keep-env` is not set,
-   stop it (`om-prepare-test-env --stop`). If its port is still taken (a reused or kept
-   environment), write `no before: baseline unavailable (port in use)`. Otherwise
-   `git worktree add --detach "$BASE_WT" "$MB"`, restore dependencies as
-   `references/worktree-setup.md` does, and run `om-prepare-test-env --force-rebuild` inside it.
-   Use it only when its descriptor's `builtCommit` equals `$MB` and `startedAt` is new. With no
-   `builtCommit`, let `om-prepare-test-env` repair its launch scripts first; still none means
-   `no before: baseline unavailable (build commit unknown)`, a different commit means `(stale build)`.
-   Recreate the records the scenario created or used, with the same values.
+   stop it (`om-prepare-test-env --stop`). If it still runs (its `test-env.json` `status` is not
+   `stopped`: a reused or kept environment), write `no before: baseline unavailable (port in use)`.
+   Otherwise `BASE_WT=$(mktemp -d)`, `git worktree add --detach "$BASE_WT" "$MB"`, restore
+   dependencies as `references/worktree-setup.md` does, and run
+   `om-prepare-test-env --force-rebuild` inside it. Use it only when its descriptor's `startedAt` is
+   after that boot and, where it records `builtCommit`, that equals `$MB`; otherwise
+   `no before: baseline unavailable (stale build)`. Recreate the records the scenario created or
+   used, with the same values.
 3. **Neither available**: `no before: baseline unavailable (<why>)` on each affected step.
 
 **Teardown.** Register the baseline in step 13's trap the moment you create it: run
