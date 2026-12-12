@@ -61,11 +61,14 @@ or boot fails: `noBefore: "head app boot failed (<its error line>)"`. Before rep
 build: its descriptor's `startedAt` is after that boot and its `builtCommit` (none recorded: the
 worktree's `git rev-parse HEAD`) equals `$TIP`; else
 `noBefore: "head app unavailable (stale build)"`. A retake that fails, a failed replay included,
-publishes the preview's after crop alone. Record `"afterSource": "local"` on each retaken step and,
-when at least one is kept, `environment.afterLocal` = `{ "baseUrl", "sha" }`.
+publishes the preview's after crop alone. Record `"afterSource": "local"` on each kept retake and,
+when there is one, `environment.afterLocal` = `{ "baseUrl", "sha" }`.
 
-**Failed replay.** When a replayed step fails on either app, that check gets
+**Other failures.** When a replayed step fails on either app, that check gets
 `noBefore: "replay failed at step N"`, N being its `report.json` step; go on with the next check.
+Any other failure on the way to a pair (a sign-in, the screenshot, an empty crop) gets
+`noBefore: "baseline unavailable (<its error line>)"`, or on the retake
+`noBefore: "head app unavailable (<its error line>)"`.
 
 The local apps this procedure boots are the only hosts besides `BASE_URL` QA may drive, for these
 crops only. Cost (assumed, not measured): one more app boot per run, two in preview mode when the
