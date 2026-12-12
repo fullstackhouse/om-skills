@@ -56,8 +56,9 @@ failed condition and preserve the error context artifact.
 
 ### screenshot
 
-Call `page.screenshot({ path: SCREENSHOT_PATH, fullPage: true })`, then verify
-the PNG exists and is non-empty.
+Call `page.screenshot({ path: SCREENSHOT_PATH, fullPage: true })`, or for one
+element `locator.screenshot({ path: SCREENSHOT_PATH })`, then verify the PNG
+exists and is non-empty.
 
 ### close
 

@@ -37,6 +37,21 @@ label_exists '${label}'
 // --- attach-image-evidence helper (GitHub descriptor): node:test cases, reported at exit ---
 await import("./test-fsh-qa-evidence.mjs");
 
+// --- om-auto-qa-pr before/after pairs: the skill names before shots the way the helper pairs them ---
+{
+  const { BEFORE_PREFIX } = await import("../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs");
+  const doc = read("skills/om-auto-qa-pr/references/fsh-before-after.md");
+  assert.ok(doc.includes(`/${BEFORE_PREFIX}<after file>\``), "fsh-before-after.md: before shots use the helper's prefix");
+  // The second host is allowed only where each "drive only" rule lives, and only the local merge-base app.
+  assert.match(read("skills/om-auto-qa-pr/SKILL.md"), /drive only `BASE_URL`;\s+before shots: `references\/fsh-before-after\.md`/, "step 9 names the before-shot exception");
+  assert.match(read("skills/om-auto-qa-pr/references/driving-scenario.md"), /Drive only `BASE_URL` \(and,\s+for before\/after crops only, the local apps/, "driving-scenario names it");
+  assert.match(read("skills/om-auto-qa-pr/references/fsh-preview-env.md"), /except the local apps `references\/fsh-before-after\.md` boots/, "preview mode names it");
+  assert.doesNotMatch(doc, /deployed|demo instance/i, "one baseline path: an app booted from the merge-base");
+  assert.match(doc, /Never pair with a stand-in/, "unreachable states publish alone");
+  assert.match(doc, /new in this PR/, "and say so");
+  assert.match(doc, /Register each local app in step 13's trap/, "the baseline is torn down");
+}
+
 // --- om-auto-qa-pr review-first gate: FSH signals (references/fsh-review-gate.md) ---
 const gateDoc = read("skills/om-auto-qa-pr/references/fsh-review-gate.md");
 const gate = gateDoc.match(/```bash\n([\s\S]*?)```/)?.[1];

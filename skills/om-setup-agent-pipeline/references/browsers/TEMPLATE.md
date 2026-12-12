@@ -67,8 +67,10 @@ output so reports are evidence-backed.
 
 ### screenshot
 
-Input: an output PNG path, optionally full-page. Write the screenshot exactly at
-that path and return non-zero when capture fails.
+Input: an output PNG path, and optionally either full-page or one element (a ref
+or locator from the latest snapshot, its own input, never the one **interact**
+used) to crop to. Write the screenshot exactly at that path and return non-zero
+when capture fails.
 
 ### close
 
