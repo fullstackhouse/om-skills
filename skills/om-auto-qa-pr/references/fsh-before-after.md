@@ -23,12 +23,13 @@ with `"noBefore": "new in this PR: task row menu"`. An API-only check has no scr
 
 - **Crop to what changed.** A paired shot is the browser descriptor's **screenshot** of one element
   (the changed section, table, dialog or header): same locator, viewport, locale and role on both
-  sides, at the provider's default device scale (1). Name the after crop `step-NN-<slug>.png`; a full-page context shot of the
-  same step is `step-NN-<slug>-page.png` and publishes alone. A descriptor that cannot crop (an older
-  copy: re-sync it) yields full-page shots, which still pair, stacked.
-- **Same data.** Both sides start from the same seed. Replay on the baseline every fixture and action
-  step the after shot needed, writes included: the baseline is disposable. Records match by name or
-  number, never by id.
+  sides, at the provider's default device scale (1). Name the after crop `step-NN-<slug>.png`; a
+  full-page context shot of the same step is `step-NN-<slug>-page.png` and publishes alone. A
+  descriptor that cannot crop (an older copy: re-sync it) yields full-page shots, which still pair,
+  stacked.
+- **Same data.** Both sides start from the same seed. Replay on the baseline every fixture and
+  action step the after shot needed, writes included: the baseline is disposable. Records match by
+  name or number, never by id.
 
 ## The baseline: an ephemeral app at the merge-base
 
@@ -46,20 +47,25 @@ Capture every after shot first. When the change's environment is local, this run
 it still runs (its `test-env.json` `status` is not `stopped`), write
 `noBefore: "baseline unavailable (port in use)"`. Otherwise restore dependencies in `$BASE_WT` as
 `references/worktree-setup.md` does and run `om-prepare-test-env --force-rebuild` inside it (a
-repo-local extension may name the repo's own command). Use the app only when its descriptor's
+repo-local extension may name the repo's own command). When either fails:
+`noBefore: "baseline boot failed (<its error line>)"`. Use the app only when its descriptor's
 `startedAt` is after that boot and, where it records `builtCommit`, that equals `$MB`: else
-`noBefore: "baseline unavailable (stale build)"`, and on any failed step
-`noBefore: "baseline unavailable (<its error line>)"`. Sign in with its own descriptor's credentials.
+`noBefore: "baseline unavailable (stale build)"`. Sign in with its own descriptor's credentials.
 
 **Preview mode.** The after crops come from the preview while a pair's crops show the same records
 on both sides. When they don't (the preview was seeded at its first deploy, or edited since), retake
 that check's after crop from a local app at the change's head: after the before shots, stop the
 baseline, restore dependencies in the change's worktree as `references/worktree-setup.md` does, boot
-`om-prepare-test-env --force-rebuild` there, replay the same steps, then stop it. Before replaying,
-check the build: its descriptor's `startedAt` is after that boot and its `builtCommit` (none recorded:
-the worktree's `git rev-parse HEAD`) equals `$TIP`. Else delete that step's `before-<after file>` and
-publish the preview's after crop alone with `noBefore: "head app unavailable (stale build)"`. Record `"afterSource": "local"` on each retaken
-step and `environment.afterLocal` = `{ "baseUrl", "sha" }`.
+`om-prepare-test-env --force-rebuild` there, replay the same steps, then stop it. When the restore
+or boot fails: `noBefore: "head app boot failed (<its error line>)"`. Before replaying, check the
+build: its descriptor's `startedAt` is after that boot and its `builtCommit` (none recorded: the
+worktree's `git rev-parse HEAD`) equals `$TIP`; else
+`noBefore: "head app unavailable (stale build)"`. A retake that fails, a failed replay included,
+publishes the preview's after crop alone. Record `"afterSource": "local"` on each retaken step and,
+when at least one is kept, `environment.afterLocal` = `{ "baseUrl", "sha" }`.
+
+**Failed replay.** When a replayed step fails on either app, that check gets
+`noBefore: "replay failed at step N"`, N being its `report.json` step; go on with the next check.
 
 The local apps this procedure boots are the only hosts besides `BASE_URL` QA may drive, for these
 crops only. Cost (assumed, not measured): one more app boot per run, two in preview mode when the
@@ -74,10 +80,14 @@ print `$BASE_WT`.
 
 - `report.json`: per UI step exactly one of `"before": "<file>"` or `"noBefore": "<reason>"`;
   `environment.baseline` = `{ "baseUrl", "sha" }`, omitted when no step has a before shot.
-- `report.md`: under **Verified:**, a `**Before:** {base} @ {merge-base sha}; {baseline baseUrl}`
-  line, omitted when no step has a before shot; below it an
-  `**After (local):** {branch} @ {afterLocal sha}; {afterLocal baseUrl}` line, omitted without `environment.afterLocal`; each step's evidence cell
-  links its before shot or says `new in this PR` / the `noBefore` reason.
+  A step with `noBefore` keeps no before shot: delete its `before-<after file>` if one was saved,
+  or the helper, which pairs by file name, shows a pair the report denies.
+- `report.md`: under **Verified:**, a
+  `**Before:** {base} @ {merge-base sha (short)}; {baseline baseUrl}` line, omitted when no step
+  has a before shot; below it an
+  `**After (local):** {branch} @ {afterLocal sha (short)}; {afterLocal baseUrl}` line, omitted
+  without `environment.afterLocal`; each step's evidence cell links its before shot or says
+  `new in this PR` / the `noBefore` reason. `report.json` keeps full SHAs.
 - Save the before crop as `$ARTIFACTS_DIR/before-<after file>` (`before-step-03-task-list.png`),
   check it is non-empty, and pass both to **attach-image-evidence**: a descriptor that pairs by name
   shows a `Before | After` table, or Before above After when either image is wider than 800 px or

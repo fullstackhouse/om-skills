@@ -140,5 +140,8 @@ as an ordinary PR.
   this PR", never paired with a stand-in. The helper renders `before-<file>` with `<file>` as one
   `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header) or
   not a PNG. The browser descriptors' **screenshot** takes an optional element to crop to. A local
-  app is used only when built from the commit it stands for: the merge-base, or the PR head for a
-  preview-mode after retake. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
+  app is used only when its descriptor shows this run's boot and, where it records `builtCommit`,
+  the commit it stands for: the merge-base, or the PR head for a preview-mode after retake (whose
+  worktree's `HEAD` stands in when none is recorded). A step left without a before shot says why
+  (`noBefore`: a failed boot, a stale build, `replay failed at step N`), and its `before-` file is
+  deleted so the helper can't pair it. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.

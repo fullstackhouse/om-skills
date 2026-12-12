@@ -6,7 +6,8 @@
 // images and a README.md that embeds them to a history-free `qa-evidence-pr-<n>` branch, then
 // comments a link to that page. GitHub renders the page with the viewer's own login, so it works
 // in private repositories too; in a public one the comment also embeds the images directly.
-// before-<file> pairs with <file>: side by side, or stacked when either image is wider than 800 px.
+// before-<file> pairs with <file>: side by side, or stacked when either image is wider than 800 px
+// or not a PNG.
 //
 // Dependency-free (Node 20+ and the gh CLI). Installed next to the descriptor as
 // .ai/trackers/github-qa-evidence.mjs. The pure helpers are exported for the tests.
