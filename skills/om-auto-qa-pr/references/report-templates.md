@@ -50,7 +50,7 @@ Never fabricate a PASS or omit a required failed/unexercised step to shorten the
 report. Report only observations; redact secrets, tokens, `.env` content, and
 non-demo credentials in text and screenshots. Omit unsafe screenshots and state
 the limitation. The JSON schema above remains unchanged.
-Before shots add optional fields and a line: `references/fsh-before-after.md` (FSH fork).
+Before shots and local after retakes add optional fields and lines: `references/fsh-before-after.md` (FSH fork).
 
 ## Follow-up UI-test scenario (step 12)
 
