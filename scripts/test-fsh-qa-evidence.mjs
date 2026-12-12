@@ -116,6 +116,11 @@ test('a pair wider than a table column, or of unknown width, stacks Before above
   assert.ok(pair(400, 1280).endsWith(stacked), 'a wide after stacks')
   assert.ok(pair(null, 400).endsWith(stacked), 'an unknown width stacks')
   assert.deepEqual(findUnembedded({ images: ['before-a.png', 'a.png'], markdown: new Map([['README.md', pair(1280, 1280)]]), repoSlug: REPO }), [])
+  const notIhdr = png(640); notIhdr.write('IDAT', 12, 'latin1')
+  assert.equal(pngWidth(notIhdr), null, 'a PNG whose first chunk is not IHDR has no width')
+  const wide = [{ file: 'before-b.png', caption: 'B', width: 1280 }, { file: 'b.png', caption: 'B', width: 1280 }]
+  assert.ok(appendEvidenceRound('# t\n', { heading: 'r2', dir: 'round-2', images: wide }).endsWith('### B\n\n**Before**\n\n![Before: B](./round-2/before-b.png)\n\n**After**\n\n![After: B](./round-2/b.png)\n'), 'rounds stack too')
+  assert.ok(renderComment({ body: 'b', pageUrl: 'u', inlineImages: wide.map((image) => ({ ...image, url: `https://raw/${image.file}` })) }).endsWith('**Before**\n\n![Before: B](https://raw/before-b.png)\n\n**After**\n\n![After: B](https://raw/b.png)\n'), 'the public-repo comment stacks too')
 })
 
 test('link targets resolve relative paths and links into the same repo', () => {

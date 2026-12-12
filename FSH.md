@@ -138,5 +138,6 @@ as an ordinary PR.
   booted at the merge-base with the same seed, replaying the same fixture and action steps: same
   data, same locator crop, same viewport. A state the base can't reach is published alone as "new in
   this PR", never paired with a stand-in. The helper renders `before-<file>` with `<file>` as one
-  `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header).
+  `Before | After` table, or stacked when either is wider than 800 px (read from the PNG header) or not a PNG. The browser
+  descriptors' **screenshot** takes an optional element to crop to.
   Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.

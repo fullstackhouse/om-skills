@@ -93,9 +93,9 @@ export function pairImages(images) {
   })
 }
 
-// The image part of an entry: one embed, or a two-column Before | After table.
-// A table column is about half the page wide, so a pair sits side by side only while both images
-// fit one: wider (or of unknown width, e.g. not a PNG) stacks Before above After, each full width.
+// A Before | After table holds two images side by side; up to 800 image pixels each (element crops
+// captured at device scale 1) they stay readable there. A wider image (a full page) or one of unknown
+// width (not a PNG) stacks Before above After instead, each at the page's full width.
 export const PAIR_COLUMN_MAX_WIDTH = 800
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])

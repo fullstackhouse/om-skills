@@ -45,11 +45,11 @@ await import("./test-fsh-qa-evidence.mjs");
   // The second host is allowed only where each "drive only" rule lives, and only the local merge-base app.
   assert.match(read("skills/om-auto-qa-pr/SKILL.md"), /drive only `BASE_URL`;\s+before shots: `references\/fsh-before-after\.md`/, "step 9 names the before-shot exception");
   assert.match(read("skills/om-auto-qa-pr/references/driving-scenario.md"), /Drive only `BASE_URL` \(and,\s+for before shots only, the baseline/, "driving-scenario names it");
-  assert.match(read("skills/om-auto-qa-pr/references/fsh-preview-env.md"), /except the local merge-base app for before shots/, "preview mode names it");
+  assert.match(read("skills/om-auto-qa-pr/references/fsh-preview-env.md"), /except the local apps `references\/fsh-before-after\.md` boots/, "preview mode names it");
   assert.doesNotMatch(doc, /deployed|demo instance/i, "one baseline path: an app booted from the merge-base");
   assert.match(doc, /Never pair with a stand-in/, "unreachable states publish alone");
   assert.match(doc, /new in this PR/, "and say so");
-  assert.match(doc, /Register the baseline in step 13's trap/, "the baseline is torn down");
+  assert.match(doc, /Register each local app in step 13's trap/, "the baseline is torn down");
 }
 
 // --- om-auto-qa-pr review-first gate: FSH signals (references/fsh-review-gate.md) ---

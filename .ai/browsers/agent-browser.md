@@ -196,7 +196,11 @@ Use JSON output and compare the observed value in the current shell. Examples:
 SCREENSHOT_DIR=$(dirname "$SCREENSHOT_PATH")
 mkdir -p "$SCREENSHOT_DIR"
 ABS_SCREENSHOT_PATH=$(cd "$SCREENSHOT_DIR" && pwd)/$(basename "$SCREENSHOT_PATH")
-"$AGENT_BROWSER_BIN" --session "$BROWSER_SESSION" screenshot --full "$ABS_SCREENSHOT_PATH" --json
+if [ -n "${ELEMENT_REF:-}" ]; then   # crop to one element: a ref from the latest snapshot
+  "$AGENT_BROWSER_BIN" --session "$BROWSER_SESSION" screenshot "$ELEMENT_REF" "$ABS_SCREENSHOT_PATH" --json
+else
+  "$AGENT_BROWSER_BIN" --session "$BROWSER_SESSION" screenshot --full "$ABS_SCREENSHOT_PATH" --json
+fi
 test -s "$ABS_SCREENSHOT_PATH"
 ```
 

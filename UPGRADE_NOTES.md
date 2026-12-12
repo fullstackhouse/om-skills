@@ -1010,10 +1010,11 @@ Kept at the end of this file so upstream notes, which land at the top, merge cle
 **Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence
 section of `.ai/trackers/github.md`. `om-apply-upgrade-notes` shows the helper's diff and asks before
 replacing it. The helper renders a `before-<file>` image with `<file>` as one `Before | After` table,
-or Before above After when either is wider than 800 px; an unpaired `before-` image renders on its
+or Before above After when either is wider than 800 px or not a PNG; an unpaired `before-` image renders on its
 own, as before. `om-auto-qa-pr` now captures those before shots in the same run from an app booted
-at the merge-base (`om-prepare-test-env` in a second worktree). If your app boots differently, say
-how in `.ai/skills/om-auto-qa-pr/SKILL.md`. Reference: `references/fsh-before-after.md` in that skill.
+at the merge-base (`om-prepare-test-env` in a second worktree), as element crops: re-sync
+`.ai/browsers/<provider>.md`, whose **screenshot** now takes an optional element. If your app boots
+differently, say how in `.ai/skills/om-auto-qa-pr/SKILL.md`. Reference: `references/fsh-before-after.md` in that skill.
 
 ### 2026-12-11: `reviewBypassAuthors` lets listed authors merge without peer review (FSH fork)
 
