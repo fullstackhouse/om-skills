@@ -59,7 +59,9 @@ as an ordinary PR.
   `skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs`, installed beside the
   descriptor). It writes the images and an embedding `README.md` to a history-free
   `qa-evidence-pr-<n>` branch and comments a link to it; later rounds append. Public repositories
-  also get the images inline. Tests: `scripts/test-fsh-qa-evidence.mjs`, run by `test-fsh-fixes.mjs`.
+  also get the images inline. A PR's page also becomes a `Screenshots` deployment on the PR's head
+  commit (environment `screenshots/pr-<n>`), so tools that list a PR's deployments link it.
+  Tests: `scripts/test-fsh-qa-evidence.mjs`, run by `test-fsh-fixes.mjs`.
 - **Review-first gate counts every recorded review** (`om-auto-qa-pr` step 3). A PR in
   `merge-queue`, or a write-access author's own PR whose current head carries their verdict as a
   COMMENTED review (GitHub refuses approve and request-changes from the author), is already

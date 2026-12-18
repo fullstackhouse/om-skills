@@ -25,6 +25,7 @@ import {
   renderComment,
   renderEvidencePage,
   resolveLinkTarget,
+  screenshotsDeployment,
   selectEvidencePaths,
 } from '../skills/om-setup-agent-pipeline/references/trackers/github-qa-evidence.mjs'
 
@@ -283,19 +284,24 @@ if (args[0] === 'pr' && args[1] === 'comment') {
     if (body.force !== false) fail('force must be false')
     if (!s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('gh: Update is not a fast forward (HTTP 422)')
     s.refs[m[1]] = body.sha; out({})
-  } else if (rest.startsWith('/compare/')) fail('gh: No common ancestor between main and the branch (HTTP 404)')
+  } else if ((m = rest.match(/^\\/pulls\\/(\\d+)$/)) && method === 'GET') out({ number: Number(m[1]), head: { sha: 'head' + m[1] } })
+  else if (rest === '/deployments' && method === 'POST') {
+    if (s.deployFails) fail('gh: Resource not accessible by integration (HTTP 403)')
+    s.deployments.push({ ...body, statuses: [] }); out({ id: s.deployments.length })
+  } else if ((m = rest.match(/^\\/deployments\\/(\\d+)\\/statuses$/)) && method === 'POST') { s.deployments[Number(m[1]) - 1].statuses.push(body); out({}) }
+  else if (rest.startsWith('/compare/')) fail('gh: No common ancestor between main and the branch (HTTP 404)')
   else fail('unhandled ' + method + ' ' + endpoint)
 } else fail('unhandled ' + args.join(' '))
 `
 
-function sandbox({ isPrivate = true } = {}) {
+function sandbox({ isPrivate = true, deployFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fsh-qa-evidence-'))
   writeFileSync(join(dir, 'gh'), FAKE_GH)
   chmodSync(join(dir, 'gh'), 0o755)
   const state = join(dir, 'state.json')
   const mainTree = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==' }
   writeFileSync(state, JSON.stringify({
-    repo: REPO, private: isPrivate, calls: [], comments: [], blobs: {},
+    repo: REPO, private: isPrivate, deployFails, calls: [], comments: [], deployments: [], blobs: {},
     trees: { t0: mainTree }, commits: { c0: { tree: 't0', parents: [] } }, refs: { main: 'c0' },
   }))
   for (const name of ['01-login.png', '02-locked.png', 'Screenshot 1 at 10.15 (2).png']) writeFileSync(join(dir, name), Buffer.concat([png(600), Buffer.from(name)]))
@@ -340,6 +346,39 @@ test('publish writes a history-free page, comments a link, and appends later rou
     assert.equal(replaced.status, 0, replaced.stderr)
     assert.deepEqual(Object.keys(box.tree('qa-evidence-pr-7')).sort(), ['02-locked.png', 'README.md'])
     assert.deepEqual(box.read().commits[box.read().refs['qa-evidence-pr-7']].parents, [head], '--replace starts the page over on top of the old one')
+  } finally {
+    box.done()
+  }
+})
+
+test('a PR page gets a Screenshots deployment on the head commit, one environment per PR', () => {
+  assert.deepEqual(screenshotsDeployment({ pr: '7', sha: 'abc' }), {
+    ref: 'abc', environment: 'screenshots/pr-7', description: 'Screenshots',
+    transient_environment: true, production_environment: false, auto_merge: false, required_contexts: [],
+  })
+  const box = sandbox()
+  try {
+    const result = box.run('publish', '--pr', '7', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    const [deployment] = box.read().deployments
+    assert.equal(deployment.ref, 'head7', 'deployed on the PR head')
+    assert.equal(deployment.environment, 'screenshots/pr-7')
+    assert.deepEqual(deployment.statuses, [{ state: 'success', environment_url: 'https://github.com/owner/app/blob/qa-evidence-pr-7/README.md' }])
+    assert.equal(box.run('publish', '--slug', 'draft-1', '01-login.png').status, 0)
+    assert.equal(box.read().deployments.length, 1, 'a page for no PR gets no deployment')
+  } finally {
+    box.done()
+  }
+})
+
+test('a failed deployment warns and the page and comment still publish', () => {
+  const box = sandbox({ deployFails: true })
+  try {
+    const result = box.run('publish', '--pr', '7', '--comment-file', 'comment.md', '01-login.png')
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /^warning: no Screenshots deployment for PR #7: .*HTTP 403/m)
+    assert.match(result.stdout, /^page: .*\ncomment: .*#issuecomment-1\n$/)
+    assert.equal(box.read().deployments.length, 0)
   } finally {
     box.done()
   }
