@@ -534,9 +534,10 @@ function publish(repo, options, imagePaths) {
   }
 }
 
-// The deployment a page gets on its PR's head commit. One environment per PR: GitHub marks a
-// deployment inactive when a newer one lands in the same environment, so a shared one would switch
-// another PR's link off.
+// The deployment a page gets on its PR's head commit, in an environment of its own PR so PRs'
+// links never mix. It is transient, so GitHub inactivates no earlier deployment, this PR's or any
+// other's: a later round on the same head adds a second link to the same page, which a reader that
+// keys links by URL shows once.
 export function screenshotsDeployment({ pr, sha }) {
   return {
     ref: sha,
