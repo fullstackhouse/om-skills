@@ -1005,6 +1005,14 @@ legacy Dashboard line on their next safe update. Dashboard access remains local.
 
 Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
 
+### 2026-12-18: A PR's evidence page becomes a `Screenshots` deployment (FSH fork)
+
+**Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence
+section of `.ai/trackers/github.md`. `publish --pr <n>` now also creates a deployment on the PR's
+head commit (environment `screenshots/pr-<n>`, description `Screenshots`, transient, its URL the
+evidence page), so tools that list a PR's deployments link the page. The token needs
+`deployments: write`; without it the helper prints a warning and publishes as before.
+
 ### 2026-12-12: Before/after screenshot pairs in browser QA (FSH fork)
 
 **Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence

@@ -6,6 +6,8 @@
 // images and a README.md that embeds them to a history-free `qa-evidence-pr-<n>` branch, then
 // comments a link to that page. GitHub renders the page with the viewer's own login, so it works
 // in private repositories too; in a public one the comment also embeds the images directly.
+// For a PR it also creates a `Screenshots` deployment on the PR's head commit, so a tool that lists
+// a PR's deployments (an inbox, the PR page) links the page without reading any comment.
 // before-<file> pairs with <file>: side by side, or stacked when either image is wider than 800 px
 // or not a PNG.
 //
@@ -348,6 +350,8 @@ const USAGE = `Usage (run from the repository root):
     over. An image named before-<file> pairs with <file> at <file>'s place, under its caption, in a
     Before | After table; the pair stacks (Before above After) when either image is wider than
     800 px or not a PNG.
+    With --pr, creates a "Screenshots" deployment (environment screenshots/pr-<n>) on the PR's head
+    commit that links the page; a failure there only warns.
     With --pr and --comment-file, comments the body plus a link to the page on the PR.
     Prints "page: <url>", then "comment: <url>" when it commented.
   node .ai/trackers/github-qa-evidence.mjs check (--pr <n> | --slug <slug> | --branch <b>)
@@ -518,6 +522,7 @@ function publish(repo, options, imagePaths) {
   })
   const url = pageUrl(repo, branch, 'README.md')
   console.log(`page: ${url}`)
+  if (options.pr) deployScreenshots(repo, options.pr, url)
   if (options['comment-file']) {
     // A public repository serves raw files to anyone, so the comment can show the images too.
     // Pin them to this commit: a later round or --replace must not change what this comment shows.
@@ -526,6 +531,32 @@ function publish(repo, options, imagePaths) {
     const body = renderComment({ body: fs.readFileSync(options['comment-file'], 'utf8'), pageUrl: url, inlineImages })
     const commentUrl = gh(['pr', 'comment', String(options.pr), '--repo', repo, '--body-file', '-'], body).trim().split('\n').pop()
     console.log(`comment: ${commentUrl}`)
+  }
+}
+
+// The deployment a page gets on its PR's head commit. One environment per PR: GitHub marks a
+// deployment inactive when a newer one lands in the same environment, so a shared one would switch
+// another PR's link off.
+export function screenshotsDeployment({ pr, sha }) {
+  return {
+    ref: sha,
+    environment: `screenshots/pr-${pr}`,
+    description: 'Screenshots',
+    transient_environment: true,
+    production_environment: false,
+    auto_merge: false,
+    required_contexts: [],
+  }
+}
+
+// A missing deployment costs a link, never the evidence: warn and go on.
+function deployScreenshots(repo, pr, url) {
+  try {
+    const sha = api(`repos/${repo}/pulls/${pr}`).head.sha
+    const deployment = api(`repos/${repo}/deployments`, { method: 'POST', body: screenshotsDeployment({ pr, sha }) })
+    api(`repos/${repo}/deployments/${deployment.id}/statuses`, { method: 'POST', body: { state: 'success', environment_url: url } })
+  } catch (error) {
+    console.error(`warning: no Screenshots deployment for PR #${pr}: ${error instanceof Error ? error.message : error}`)
   }
 }
 
