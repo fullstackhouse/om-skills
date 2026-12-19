@@ -284,7 +284,10 @@ if (args[0] === 'pr' && args[1] === 'comment') {
     if (body.force !== false) fail('force must be false')
     if (!s.commits[body.sha].parents.includes(s.refs[m[1]])) fail('gh: Update is not a fast forward (HTTP 422)')
     s.refs[m[1]] = body.sha; out({})
-  } else if ((m = rest.match(/^\\/pulls\\/(\\d+)$/)) && method === 'GET') out({ number: Number(m[1]), head: { sha: 'head' + m[1] } })
+  } else if ((m = rest.match(/^\\/pulls\\/(\\d+)$/)) && method === 'GET') {
+    if (s.prState === 'unreadable') fail('gh: Bad credentials (HTTP 401)')
+    out({ number: Number(m[1]), state: s.prState === 'open' ? 'open' : 'closed', merged: s.prState === 'merged', head: { sha: 'head' + m[1] } })
+  }
   else if (rest === '/deployments' && method === 'POST') {
     if (s.deployFails) fail('gh: Resource not accessible by integration (HTTP 403)')
     s.deployments.push({ ...body, statuses: [] }); out({ id: s.deployments.length })
@@ -294,14 +297,14 @@ if (args[0] === 'pr' && args[1] === 'comment') {
 } else fail('unhandled ' + args.join(' '))
 `
 
-function sandbox({ isPrivate = true, deployFails = false } = {}) {
+function sandbox({ isPrivate = true, deployFails = false, prState = 'open' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fsh-qa-evidence-'))
   writeFileSync(join(dir, 'gh'), FAKE_GH)
   chmodSync(join(dir, 'gh'), 0o755)
   const state = join(dir, 'state.json')
   const mainTree = { 'README.md': 'cmVwbw==', 'src/app.js': 'eA==' }
   writeFileSync(state, JSON.stringify({
-    repo: REPO, private: isPrivate, deployFails, calls: [], comments: [], deployments: [], blobs: {},
+    repo: REPO, private: isPrivate, deployFails, prState, calls: [], comments: [], deployments: [], blobs: {},
     trees: { t0: mainTree }, commits: { c0: { tree: 't0', parents: [] } }, refs: { main: 'c0' },
   }))
   for (const name of ['01-login.png', '02-locked.png', 'Screenshot 1 at 10.15 (2).png']) writeFileSync(join(dir, name), Buffer.concat([png(600), Buffer.from(name)]))
@@ -383,6 +386,23 @@ test('a failed deployment warns and the page and comment still publish', () => {
     box.done()
   }
 })
+
+for (const [prState, label, why] of [['closed', 'a closed', /the PR is closed$/m], ['merged', 'a merged', /the PR is merged$/m], ['unreadable', 'an unreadable', /HTTP 401/]]) {
+  test(`${label} PR gets no Screenshots deployment, and the page and comment still publish`, () => {
+    const box = sandbox({ prState })
+    try {
+      const result = box.run('publish', '--pr', '7', '--comment-file', 'comment.md', '01-login.png')
+      assert.equal(result.status, 0, result.stderr)
+      assert.match(result.stderr, /^warning: no Screenshots deployment for PR #7: /m)
+      assert.match(result.stderr, why)
+      assert.match(result.stdout, /^page: .*\ncomment: .*#issuecomment-1\n$/)
+      assert.equal(box.read().deployments.length, 0)
+      assert.equal(box.read().comments.length, 1)
+    } finally {
+      box.done()
+    }
+  })
+}
 
 test('a public repo also embeds the images in the comment, pinned to the commit', () => {
   const box = sandbox({ isPrivate: false })

@@ -351,7 +351,7 @@ const USAGE = `Usage (run from the repository root):
     Before | After table; the pair stacks (Before above After) when either image is wider than
     800 px or not a PNG.
     With --pr, creates a "Screenshots" deployment (environment screenshots/pr-<n>) on the PR's head
-    commit that links the page; a failure there only warns.
+    commit that links the page; a closed or merged PR gets none, and a failure there only warns.
     With --pr and --comment-file, comments the body plus a link to the page on the PR.
     Prints "page: <url>", then "comment: <url>" when it commented.
   node .ai/trackers/github-qa-evidence.mjs check (--pr <n> | --slug <slug> | --branch <b>)
@@ -550,10 +550,17 @@ export function screenshotsDeployment({ pr, sha }) {
   }
 }
 
-// A missing deployment costs a link, never the evidence: warn and go on.
+// A missing deployment costs a link, never the evidence: warn and go on. A closed PR gets none:
+// it is no longer under review, and a tool that retires a PR's links when it closes has already
+// run, so a link made now would stay live.
 function deployScreenshots(repo, pr, url) {
   try {
-    const sha = api(`repos/${repo}/pulls/${pr}`).head.sha
+    const pull = api(`repos/${repo}/pulls/${pr}`)
+    if (pull.state !== 'open') {
+      console.error(`warning: no Screenshots deployment for PR #${pr}: the PR is ${pull.merged ? 'merged' : 'closed'}`)
+      return
+    }
+    const sha = pull.head.sha
     const deployment = api(`repos/${repo}/deployments`, { method: 'POST', body: screenshotsDeployment({ pr, sha }) })
     api(`repos/${repo}/deployments/${deployment.id}/statuses`, { method: 'POST', body: { state: 'success', environment_url: url } })
   } catch (error) {
