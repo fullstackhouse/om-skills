@@ -387,8 +387,8 @@ test('a failed deployment warns and the page and comment still publish', () => {
   }
 })
 
-for (const [prState, why] of [['closed', /the PR is closed$/m], ['merged', /the PR is merged$/m], ['unreadable', /HTTP 401/]]) {
-  test(`${prState === "unreadable" ? "an unreadable" : `a ${prState}`} PR gets no Screenshots deployment, and the page and comment still publish`, () => {
+for (const [prState, label, why] of [['closed', 'a closed', /the PR is closed$/m], ['merged', 'a merged', /the PR is merged$/m], ['unreadable', 'an unreadable', /HTTP 401/]]) {
+  test(`${label} PR gets no Screenshots deployment, and the page and comment still publish`, () => {
     const box = sandbox({ prState })
     try {
       const result = box.run('publish', '--pr', '7', '--comment-file', 'comment.md', '01-login.png')

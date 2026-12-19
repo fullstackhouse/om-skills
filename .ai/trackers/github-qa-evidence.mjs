@@ -551,7 +551,8 @@ export function screenshotsDeployment({ pr, sha }) {
 }
 
 // A missing deployment costs a link, never the evidence: warn and go on. A closed PR gets none:
-// its links were retired at close, and one made now would stay live with nothing to retire it.
+// it is no longer under review, and a tool that retires a PR's links when it closes has already
+// run, so a link made now would stay live.
 function deployScreenshots(repo, pr, url) {
   try {
     const pull = api(`repos/${repo}/pulls/${pr}`)
