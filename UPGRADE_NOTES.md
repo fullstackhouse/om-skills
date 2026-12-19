@@ -1005,6 +1005,13 @@ legacy Dashboard line on their next safe update. Dashboard access remains local.
 
 Kept at the end of this file so upstream notes, which land at the top, merge cleanly.
 
+### 2026-12-19: No `Screenshots` deployment for a closed PR (FSH fork)
+
+**Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence
+section of `.ai/trackers/github.md`. `publish --pr <n>` on a closed or merged PR (or when the PR
+cannot be read) now skips the deployment with a warning on stderr; the page and comment still
+publish. A link made after close would stay live, since PR-close retirement already ran.
+
 ### 2026-12-18: A PR's evidence page becomes a `Screenshots` deployment (FSH fork)
 
 **Install the new `.ai/trackers/github-qa-evidence.mjs`** and re-sync the attach-image-evidence
