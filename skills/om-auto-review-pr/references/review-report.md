@@ -26,8 +26,6 @@ The loop below runs only on **autofix-eligible** runs: `--autofix` was passed, o
 
 When eligible: after posting a `changes_requested` review, **immediately proceed to fix all actionable findings** without asking the user — including the `INHERITED` ones collected in step 2 from the review feedback other reviewers already posted on the PR (`references/pr-metadata.md`), which are fixed on the same severity order as this run's own and reported per-item as fixed, deferred to a follow-up, or declined with a reason. The om-auto-review-pr skill must be fully autonomous — it reviews, fixes, re-reviews, and iterates until the PR is merge-ready or a real blocker remains.
 
-**Minors the PR creates, or opens to more people, are part of the PR.** On an approving verdict too, fix every such confirmed minor: one batch, one re-review, no question to the user and no follow-up issue. Nits, minors the re-review raises, and minors the base branch has the same way for the same people (check with `git show <base>:<file>`) stay listed.
-
 Only stop and ask the user in these critical situations:
 
 - Ambiguous product or architecture decisions that could go multiple valid ways

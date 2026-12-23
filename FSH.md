@@ -148,7 +148,7 @@ as an ordinary PR.
   worktree's `HEAD` stands in when none is recorded). A step left without a before shot says why
   (`noBefore`: a failed boot, a stale build, `replay failed at step N`), and its `before-` file is
   deleted so the helper can't pair it. Spec: `skills/om-auto-qa-pr/references/fsh-before-after.md`.
-- **Minors the PR creates are fixed, not deferred** (`om-auto-review-pr` step 11, `om-auto-fix-pr`
-  step 5). Autofix also runs after an approval: minors the PR creates or opens to more people get
-  one batch and one re-review, with no question and no follow-up issue. Minors the base branch
-  already has stay listed. Rule: `skills/om-auto-review-pr/references/review-report.md`.
+- **Minors the PR creates are fixed before the approval** (`om-auto-review-pr` step 9). On an
+  autofix-eligible same-repo PR about to be approved, the minors the PR creates or opens to more
+  people get one batch and one re-review, once per PR, with no question to the user. Minors the base
+  already has are only listed. Spec: `skills/om-auto-review-pr/references/fsh-own-minors.md`.
