@@ -46,7 +46,7 @@ Chained consumers (`om-approve-merge-pr`, orchestration scripts) parse these exa
 
 ### Filing follow-ups (step 5)
 
-Blocking findings are fixed inside the loop (step 4). Everything the review intentionally left unfixed — nits, low-severity items, out-of-scope suggestions — becomes a follow-up issue so it is tracked without holding the PR:
+Blocking findings are fixed inside the loop (step 4). So are minors the PR creates or opens to more people. Everything the review intentionally left unfixed — nits, other low-severity items, out-of-scope suggestions — becomes a follow-up issue so it is tracked without holding the PR:
 
 - For each such finding, invoke `om-followup-issue-from-pr` verbatim with the PR link (or, when the finding lives in a specific review comment, that comment's link) so its comment-mode extracts the actionable ask and assigns the issue to the right person (the comment's @-mention, else the PR author).
 - **Idempotent**: before filing, check whether a follow-up for this finding already exists (scan the PR's existing follow-up comments/links and open issues that reference this PR). Never double-file the same nit across loop iterations or re-runs.

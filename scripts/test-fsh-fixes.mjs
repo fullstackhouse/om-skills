@@ -363,6 +363,14 @@ assert.match(read("skills/om-code-review/SKILL.md"),
   "om-code-review: heuristic 11 flags clock-driven stored values as major");
 
 // --- om-prepare-test-env: entrypoint lessons; the detach snippet starts a group teardown can kill ---
+// --- minors the PR creates are fixed after an approval too, never filed as follow-ups ---
+assert.match(read("skills/om-auto-review-pr/references/review-report.md"), /\*\*Minors the PR creates, or opens to more people, are part of the PR\.\*\* On an approving verdict too/,
+  "review-report.md: autofix covers the PR's own minors on an approval");
+assert.doesNotMatch(read("skills/om-auto-review-pr/SKILL.md"), /When eligible: after posting a `changes_requested` review/,
+  "om-auto-review-pr step 11: autofix is not limited to changes_requested");
+assert.match(read("skills/om-auto-fix-pr/references/pr-finalize.md"), /So are minors the PR creates or opens to more people\./,
+  "pr-finalize.md: the PR's own minors are not filed as follow-ups");
+
 assert.match(read("skills/om-prepare-test-env/SKILL.md"), /\*\*FSH lessons\*\* — apply `references\/fsh-entrypoint-lessons\.md`/,
   "om-prepare-test-env: step 2 points at the lessons");
 assert.match(read("skills/om-prepare-test-env/references/entrypoint-contract.md"), /references\/fsh-entrypoint-lessons\.md/,
