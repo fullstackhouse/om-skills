@@ -366,7 +366,7 @@ assert.match(read("skills/om-code-review/SKILL.md"),
 assert.match(read("skills/om-auto-review-pr/SKILL.md"), /only minors and nits → \*\*approve\*\*, listed, after `references\/fsh-own-minors\.md`/,
   "om-auto-review-pr step 9 runs the own-minors batch before an approval");
 const ownMinors = read("skills/om-auto-review-pr/references/fsh-own-minors.md");
-for (const text of ["never carried forward for a minor", "one batch per PR", "is not the PR's", "Re-run the review once", "listed, not fixed"])
+for (const text of ["never carried forward for a minor", "one batch per PR", "is not the PR's", "Own-minors: fixed", "That pass\n   decides the verdict as usual", "listed, not fixed"])
   assert.ok(ownMinors.includes(text), `fsh-own-minors.md: missing ${text}`);
 
 // --- om-prepare-test-env: entrypoint lessons; the detach snippet starts a group teardown can kill ---
